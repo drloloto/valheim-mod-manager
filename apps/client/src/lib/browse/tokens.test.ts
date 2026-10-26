@@ -9,7 +9,7 @@ afterAll(() => setLocaleSource(() => "en"));
 
 describe("tokens", () => {
 	const c = withNum(
-		withDate(withList(withList(defaultCriteria({ showNsfw: true }), "cats", { Items: 1, Tweaks: 1, Modpacks: -1 }), "status", { update: 1 }), "upd", {
+		withDate(withList(withList(defaultCriteria(), "cats", { Items: 1, Tweaks: 1, Modpacks: -1 }), "status", { update: 1 }), "upd", {
 			op: "within",
 			n: 30,
 			unit: "day",
@@ -48,6 +48,6 @@ describe("tokens", () => {
 		expect(removeToken(c, t[2]).lists.cats).toEqual({ Items: 1, Tweaks: 1 });
 		expect(removeToken(c, t[4]).dates.upd).toBeNull();
 		expect(removeToken(c, t[5]).nums.dl).toBeNull();
-		expect(buildTokens(defaultCriteria({ showNsfw: true })).length).toBe(1);
+		expect(buildTokens(defaultCriteria()).length).toBe(1);
 	});
 });

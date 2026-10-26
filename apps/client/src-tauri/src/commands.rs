@@ -353,8 +353,11 @@ pub async fn get_package_doc(ctx: State<'_, AppCtx>, id: String, version: String
         }
     }
     let pkg = get_package(ctx.clone(), id).await?;
-    let md = thunderstore::fetch_doc(&ctx.client, &pkg.ns, &pkg.name, &version, kind).await?;
-    let _ = crate::util::write_atomic(&cache, md.as_bytes());
+    let md = thunderstore::fetch_doc_any(&ctx.client, &pkg, &version, kind).await?;
+    // An empty answer is not cached: a store hiccup must not look like "no readme" for a week.
+    if !md.trim().is_empty() {
+        let _ = crate::util::write_atomic(&cache, md.as_bytes());
+    }
     Ok(md)
 }
 

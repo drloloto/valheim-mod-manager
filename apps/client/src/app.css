@@ -323,3 +323,21 @@
 	cursor: pointer;
 	color: var(--foreground);
 }
+
+/* In-text search in rendered markdown: every match, and the one the arrows point at */
+.md mark.md-hit {
+	background: color-mix(in oklch, var(--primary) 28%, transparent);
+	color: inherit;
+	border-radius: 2px;
+	padding: 0 1px;
+}
+.md mark.md-hit-active {
+	background: color-mix(in oklch, var(--primary) 60%, transparent);
+	outline: 1px solid var(--primary);
+}
+.md h1,
+.md h2,
+.md h3,
+.md h4 {
+	scroll-margin-top: 8px;
+}

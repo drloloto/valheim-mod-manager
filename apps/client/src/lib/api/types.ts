@@ -17,7 +17,6 @@ export interface SlimPkg {
 	upd: number;
 	dep: boolean;
 	nsfw: boolean;
-	pinned: boolean;
 	ndeps: number;
 	size: number;
 	created: number;

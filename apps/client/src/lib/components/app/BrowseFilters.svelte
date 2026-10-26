@@ -42,7 +42,7 @@
 	const c = $derived(f.criteria);
 	const now = $derived(f.now);
 	const count = $derived(activeCount(c));
-	const builtin = $derived(builtinViews(defaultCriteria({ showNsfw: f.showNsfw })));
+	const builtin = $derived(builtinViews(defaultCriteria()));
 	const current = $derived(activeView([...builtin, ...f.views], c));
 	let saveOpen = $state(false);
 	/** Search over the filter pane: section titles and list entries (status, categories, authors, …). */

@@ -252,9 +252,7 @@
 							{#if !compact}<ModAvatar name={p.name} icon={p.icon} size="md" />{/if}
 							<div class="flex min-w-0 flex-col gap-0.5">
 								<span class="text-row truncate font-semibold"
-									>{p.name}{#if p.dep}<span class="text-destructive-text text-meta ml-2">{t("browse.deprecated")}</span>{/if}{#if p.pinned}<span
-											class="text-primary text-meta ml-2">{t("browse.pinned")}</span
-										>{/if}</span
+									>{p.name}{#if p.dep}<span class="text-destructive-text text-meta ml-2">{t("browse.deprecated")}</span>{/if}</span
 								>
 								{#if !compact}<span class="text-muted-foreground truncate text-xs">{p.desc}</span>{/if}
 							</div>

@@ -23,6 +23,7 @@ export { default as SelectionBar } from "./selection-bar.svelte";
 export { default as Toolbar } from "@vmm/ui/components/kit/toolbar.svelte";
 export { default as BrandMark } from "@vmm/ui/components/kit/brand-mark.svelte";
 export { default as Markdown } from "./markdown.svelte";
+export { default as DocOutline } from "./doc-outline.svelte";
 export { default as FilterSection } from "./filter-section.svelte";
 export { default as FilterList } from "./filter-list.svelte";
 export { default as Histogram } from "./histogram.svelte";

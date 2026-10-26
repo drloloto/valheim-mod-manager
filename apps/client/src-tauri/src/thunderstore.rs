@@ -92,8 +92,46 @@ impl DocKind {
     }
 }
 
-pub fn doc_url(ns: &str, name: &str, version: &str, kind: DocKind) -> String {
-    format!("{EXPERIMENTAL_API}/package/{ns}/{name}/{version}/{}/", kind.as_str())
+impl Store {
+    /// The experimental API root. Hexium mirrors Thunderstore's routes, readme and changelog included.
+    fn experimental_api(self) -> &'static str {
+        match self {
+            Store::Thunderstore => EXPERIMENTAL_API,
+            Store::Hexium => "https://valheim.hexium.gg/api/experimental",
+        }
+    }
+}
+
+pub fn doc_url(store: Store, ns: &str, name: &str, version: &str, kind: DocKind) -> String {
+    format!("{}/package/{ns}/{name}/{version}/{}/", store.experimental_api(), kind.as_str())
+}
+
+/// The stores to ask for a version's readme or changelog, in order: the store the release is attributed to
+/// (a release on both stores counts as Thunderstore's), then the other store when the package is listed
+/// there too. The index takes the newest version across both stores, so a version Thunderstore never had
+/// is only answered by Hexium, and Thunderstore sometimes answers 404 for a version it does list.
+pub fn doc_stores(pkg: &Pkg, version: &str) -> Vec<Store> {
+    let first = pkg.versions.iter().find(|v| v.v == version).map(|v| v.src).unwrap_or_default();
+    let mut stores = vec![first];
+    stores.extend([Store::Thunderstore, Store::Hexium].into_iter().filter(|s| *s != first && pkg.stores.contains(s)));
+    stores
+}
+
+/// Readme or changelog of one version from whichever store has it; an empty string when none does.
+/// A store that fails is skipped as long as another one answers.
+pub async fn fetch_doc_any(client: &reqwest::Client, pkg: &Pkg, version: &str, kind: DocKind) -> Result<String> {
+    let mut failure = None;
+    for store in doc_stores(pkg, version) {
+        match fetch_doc(client, store, &pkg.ns, &pkg.name, version, kind).await {
+            Ok(md) if !md.trim().is_empty() => return Ok(md),
+            Ok(_) => {}
+            Err(e) => failure = Some(e),
+        }
+    }
+    match failure {
+        Some(e) => Err(e),
+        None => Ok(String::new()),
+    }
 }
 
 pub fn wiki_url(ns: &str, name: &str) -> String {
@@ -116,18 +154,19 @@ pub struct Wiki {
     pub pages: Vec<WikiPage>,
 }
 
-/// Markdown of a readme or changelog; an empty string when the package has none.
-pub async fn fetch_doc(client: &reqwest::Client, ns: &str, name: &str, version: &str, kind: DocKind) -> Result<String> {
+/// Markdown of a readme or changelog from one store; an empty string when the store has none for that
+/// version (Thunderstore answers 404, Hexium `{"markdown": null}`).
+pub async fn fetch_doc(client: &reqwest::Client, store: Store, ns: &str, name: &str, version: &str, kind: DocKind) -> Result<String> {
     #[derive(Deserialize)]
     struct Body {
         markdown: Option<String>,
     }
-    let res = client.get(doc_url(ns, name, version, kind)).send().await?;
+    let res = client.get(doc_url(store, ns, name, version, kind)).send().await?;
     if res.status() == reqwest::StatusCode::NOT_FOUND {
         return Ok(String::new());
     }
     if !res.status().is_success() {
-        return Err(AppError::Network(format!("Thunderstore responded with {}", res.status())));
+        return Err(AppError::Network(format!("{store:?} responded with {}", res.status())));
     }
     Ok(res.json::<Body>().await?.markdown.unwrap_or_default())
 }
@@ -1191,6 +1230,22 @@ mod tests {
     }]"#;
 
     #[test]
+    fn docs_are_asked_from_the_store_that_has_the_version() {
+        let hx = parse_raw_from(HX.as_bytes(), Store::Hexium).unwrap();
+        let ts = parse_raw(RAW.as_bytes()).unwrap();
+        let merged = merge(&Parts { thunderstore: ts, hexium: hx });
+        let pack = merged.iter().find(|p| p.id == "denikson-BepInExPack_Valheim").unwrap();
+        // The newest release exists on Hexium only: Hexium first, Thunderstore as the fallback.
+        assert_eq!(doc_stores(pack, "5.4.2400"), vec![Store::Hexium, Store::Thunderstore]);
+        // A release both stores have is Thunderstore's; Hexium answers when Thunderstore does not.
+        assert_eq!(doc_stores(pack, "5.4.2351"), vec![Store::Thunderstore, Store::Hexium]);
+        let only = merged.iter().find(|p| p.id == "x-Only").unwrap();
+        assert_eq!(doc_stores(only, "1.0.0"), vec![Store::Hexium]);
+        // An unknown version falls back to the release's default store and the package's others.
+        assert_eq!(doc_stores(only, "9.9.9"), vec![Store::Thunderstore, Store::Hexium]);
+    }
+
+    #[test]
     fn hexium_listing_is_normalised_and_merged_by_id() {
         let hx = parse_raw_from(HX.as_bytes(), Store::Hexium).unwrap();
         assert_eq!(hx[0].cats, vec!["Client-side", "Server-side", "Modpacks"]);
@@ -1343,12 +1398,16 @@ mod tests {
     #[test]
     fn doc_urls_follow_the_experimental_api() {
         assert_eq!(
-            doc_url("ValheimModding", "Jotunn", "2.26.0", DocKind::Readme),
+            doc_url(Store::Thunderstore, "ValheimModding", "Jotunn", "2.26.0", DocKind::Readme),
             "https://thunderstore.io/api/experimental/package/ValheimModding/Jotunn/2.26.0/readme/"
         );
         assert_eq!(
-            doc_url("ValheimModding", "Jotunn", "2.26.0", DocKind::Changelog),
+            doc_url(Store::Thunderstore, "ValheimModding", "Jotunn", "2.26.0", DocKind::Changelog),
             "https://thunderstore.io/api/experimental/package/ValheimModding/Jotunn/2.26.0/changelog/"
+        );
+        assert_eq!(
+            doc_url(Store::Hexium, "ValheimModding", "Jotunn", "2.26.0", DocKind::Readme),
+            "https://valheim.hexium.gg/api/experimental/package/ValheimModding/Jotunn/2.26.0/readme/"
         );
         assert_eq!(wiki_url("ValheimModding", "Jotunn"), "https://thunderstore.io/api/experimental/package/ValheimModding/Jotunn/wiki/");
         assert_eq!(wiki_page_url("417"), "https://thunderstore.io/api/experimental/wiki/page/417/");

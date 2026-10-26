@@ -96,7 +96,6 @@ function slimOf(p: Pkg): SlimPkg {
 		upd: p.upd,
 		dep: p.dep,
 		nsfw: p.nsfw,
-		pinned: p.pinned,
 		ndeps: v?.deps.length ?? 0,
 		size: v?.size ?? 0,
 		created: p.created,
@@ -147,8 +146,6 @@ class BrowseFilters {
 	selection = $state.raw<Selection>(emptySelection);
 	/** "now" for relative date filters; the page refreshes it periodically. */
 	now = $state(Date.now());
-	/** Last known setting so that reset() respects it. */
-	showNsfw = false;
 
 	constructor() {
 		// The search text is not restored: an old search term only surprises after a restart.
@@ -214,13 +211,8 @@ class BrowseFilters {
 	setCatMode(mode: "any" | "all") {
 		this.update((c) => ({ ...c, catMode: mode }));
 	}
-	/** "Show NSFW" setting: lifts or applies the default exclusion. */
-	setNsfw(show: boolean) {
-		this.showNsfw = show;
-		this.setTri("flags", "nsfw", show ? 0 : -1);
-	}
 	reset() {
-		this.criteria = defaultCriteria({ showNsfw: this.showNsfw });
+		this.criteria = defaultCriteria();
 	}
 
 	applyView(v: View) {
@@ -244,7 +236,6 @@ class BrowseFilters {
 class ModManagerStore {
 	state = $state<AppState>(EMPTY_STATE);
 	loaded = $state(false);
-	packages = $state.raw<SlimPkg[]>([]);
 	indexById = $state.raw<Map<string, SlimPkg>>(new Map());
 	/** Every package the UI may name: the index plus the active profile's local mods (icon, description from their zip). */
 	byId = $derived.by((): Map<string, SlimPkg> => {
@@ -260,6 +251,10 @@ class ModManagerStore {
 	syncProgress = $state<SyncProgress | null>(null);
 	launching = $state(false);
 	settings = $state<Settings | null>(null);
+	/** The whole index as loaded. */
+	#allPackages = $state.raw<SlimPkg[]>([]);
+	/** The index the Browse page sees: NSFW packages only when the setting allows them (not a filter, no token). */
+	packages = $derived(this.settings?.showNsfw ? this.#allPackages : this.#allPackages.filter((p) => !p.nsfw));
 	settingsError = $state<string | null>(null);
 	browse = new BrowseFilters();
 	/** Column configuration per table. */
@@ -746,7 +741,7 @@ class ModManagerStore {
 		try {
 			const data = await api.index(this.indexFetchedAt);
 			if (data) {
-				this.packages = data.packages;
+				this.#allPackages = data.packages;
 				this.indexById = new Map(data.packages.map((p) => [p.id, p]));
 				this.indexFetchedAt = data.fetchedAt;
 			}
@@ -773,7 +768,6 @@ class ModManagerStore {
 	async loadSettings() {
 		try {
 			this.settings = await api.getSettings();
-			this.browse.setNsfw(this.settings.showNsfw);
 		} catch (e) {
 			this.toast(errorMessage(e, t("toast.settingsLoadFailed")), "err");
 		}
@@ -781,13 +775,9 @@ class ModManagerStore {
 
 	/** quiet: autosave; no success toast, errors go to settingsError instead of a toast. */
 	async saveSettings(s: Settings, quiet = false): Promise<boolean> {
-		const prevNsfw = this.settings?.showNsfw;
 		try {
 			this.settings = await api.saveSettings(s);
 			this.settingsError = null;
-			// Apply only when this save actually changed the NSFW value; otherwise an unrelated
-			// autosave would overwrite the user's Browse filter.
-			if (this.settings.showNsfw !== prevNsfw) this.browse.setNsfw(this.settings.showNsfw);
 			await this.loadState();
 			if (!quiet) this.toast(t("toast.settingsSaved"), "ok");
 			return true;

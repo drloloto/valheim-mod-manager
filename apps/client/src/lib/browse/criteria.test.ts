@@ -2,10 +2,15 @@ import { describe, expect, it } from "vite-plus/test";
 import { activeCount, cycleTri, defaultCriteria, dropSign, entries, flipSign, parseCriteria, sameFilters, withDate, withList, withNum } from "./criteria";
 
 describe("criteria", () => {
-	it("defaults exclude deprecated and, unless allowed, nsfw", () => {
-		expect(defaultCriteria().lists.flags).toEqual({ deprecated: -1, nsfw: -1 });
-		expect(defaultCriteria({ showNsfw: true }).lists.flags).toEqual({ deprecated: -1 });
+	it("defaults exclude deprecated only", () => {
+		expect(defaultCriteria().lists.flags).toEqual({ deprecated: -1 });
 		expect(activeCount(defaultCriteria())).toBe(1);
+	});
+
+	it("drops stored values that left a fixed list (the old nsfw and pinned flags)", () => {
+		const c = parseCriteria({ lists: { flags: { deprecated: -1, nsfw: -1, pinned: 1 }, cats: { Items: 1 } } });
+		expect(c?.lists.flags).toEqual({ deprecated: -1 });
+		expect(c?.lists.cats).toEqual({ Items: 1 });
 	});
 
 	it("cycles off → include → exclude → off", () => {

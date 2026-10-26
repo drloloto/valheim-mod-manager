@@ -4,6 +4,30 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Readme, changelog and wiki pages have a heading outline (a tree that folds per branch and jumps to the
+  heading) and an in-text search that marks every match and walks them with Enter / Shift+Enter, in the
+  detail panel and in the wide reading view: a sidebar in the reading view, a fold-out list in the panel,
+  both tracking the section being read. Headings carry anchors again, so `#section` links in a readme work.
+
+### Changed
+
+- NSFW is no longer a Browse filter: the setting hides those packages from the index altogether, so the
+  default filter token names only "deprecated".
+- Thunderstore's "pinned" marker and its filter value are gone from Browse.
+- The Installed tab counts the enabled mods; its tooltip gives enabled and total.
+
+### Fixed
+
+- "This mod has no readme on Thunderstore" for mods that have one: the index takes the newest version
+  across both stores, but the readme was always asked from Thunderstore, which answers 404 for a version
+  only Hexium has (or that it lists but has not published), and the empty answer was cached for a week.
+  Readme and changelog now come from the store that has the version, with the other store as the fallback,
+  and an empty answer is never cached. The empty message names the version and the stores asked.
+
 ## [0.4.3] - 2026-10-23
 
 ### Changed

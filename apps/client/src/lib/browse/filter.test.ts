@@ -19,7 +19,6 @@ export const pkg = (o: Partial<SlimPkg>): SlimPkg => ({
 	created: NOW,
 	dep: false,
 	nsfw: false,
-	pinned: false,
 	ndeps: 0,
 	ndependants: 0,
 	nver: 1,
@@ -28,7 +27,7 @@ export const pkg = (o: Partial<SlimPkg>): SlimPkg => ({
 	stores: ["thunderstore"],
 	...o,
 });
-/** Everything allowed, including deprecated and NSFW. */
+/** Everything allowed, including deprecated. */
 const open = (): Criteria => withList(defaultCriteria(), "flags", {});
 const none: ProfileFacts = { status: () => "none", present: () => false, profilesOf: () => [] };
 
@@ -47,12 +46,11 @@ describe("matchesList", () => {
 });
 
 describe("matchesCriteria", () => {
-	it("hides deprecated and nsfw by default, shows them when the exclusion is lifted", () => {
+	it("hides deprecated by default, shows it when the exclusion is lifted; nsfw is no flag", () => {
 		expect(matchesCriteria(pkg({ dep: true }), defaultCriteria(), none, NOW)).toBe(false);
-		expect(matchesCriteria(pkg({ nsfw: true }), defaultCriteria(), none, NOW)).toBe(false);
+		expect(matchesCriteria(pkg({ nsfw: true }), defaultCriteria(), none, NOW)).toBe(true);
 		expect(matchesCriteria(pkg({ dep: true }), open(), none, NOW)).toBe(true);
-		expect(matchesCriteria(pkg({}), withList(open(), "flags", { pinned: 1 }), none, NOW)).toBe(false);
-		expect(matchesCriteria(pkg({ pinned: true }), withList(open(), "flags", { pinned: 1 }), none, NOW)).toBe(true);
+		expect(matchesCriteria(pkg({}), withList(open(), "flags", { deprecated: 1 }), none, NOW)).toBe(false);
 	});
 	it("matches query across name, author and description, ignoring spaces, dashes and case", () => {
 		const p = pkg({ name: "EpicLoot", ns: "RandyKnapp", desc: "Magic items" });
@@ -83,7 +81,7 @@ describe("matchesCriteria", () => {
 		expect(depsState(pkg({ deps: ["denikson-BepInExPack_Valheim", "Z-Lib"] }), facts)).toBe("missing");
 		expect(depsState(pkg({}), facts)).toBe("none");
 		expect(matchesCriteria(pkg({ deps: ["Z-Lib"] }), withList(open(), "deps", { missing: -1 }), facts, NOW)).toBe(false);
-		expect(listValues("flags", pkg({ dep: true, pinned: true }), none)).toEqual(["deprecated", "pinned"]);
+		expect(listValues("flags", pkg({ dep: true, nsfw: true }), none)).toEqual(["deprecated"]);
 		// the store facet: a package on both stores matches either, a Hexium-only one only Hexium
 		expect(matchesCriteria(pkg({ stores: ["thunderstore", "hexium"] }), withList(open(), "stores", { hexium: 1 }), none, NOW)).toBe(true);
 		expect(matchesCriteria(pkg({ stores: ["hexium"] }), withList(open(), "stores", { thunderstore: 1 }), none, NOW)).toBe(false);

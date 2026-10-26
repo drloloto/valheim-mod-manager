@@ -47,8 +47,10 @@ export interface Criteria {
 
 export const STATUS_ITEMS = ["inProfile", "update", "disabled", "dependency", "none"] as const;
 export const DEPS_ITEMS = ["none", "inProfile", "missing"] as const;
-export const FLAG_ITEMS = ["deprecated", "nsfw", "pinned"] as const;
+export const FLAG_ITEMS = ["deprecated"] as const;
 export const STORE_ITEMS = ["thunderstore", "hexium"] as const;
+/** Lists with a fixed vocabulary; stored criteria drop values that are no longer in it. */
+const FIXED_ITEMS: Partial<Record<ListKey, readonly string[]>> = { status: STATUS_ITEMS, deps: DEPS_ITEMS, flags: FLAG_ITEMS, stores: STORE_ITEMS };
 
 export function fieldLabel(key: ListKey | RangeKey): string {
 	return t(`field.${key}`);
@@ -60,12 +62,11 @@ export function itemLabel(key: ListKey, value: string): string {
 	return value;
 }
 
-export function defaultCriteria(opts: { showNsfw?: boolean } = {}): Criteria {
-	const flags: Record<string, Tri> = { deprecated: -1 };
-	if (!opts.showNsfw) flags.nsfw = -1;
+/** Deprecated packages are excluded by default. NSFW is not a filter: the setting hides those packages from the index. */
+export function defaultCriteria(): Criteria {
 	return {
 		query: "",
-		lists: { status: {}, cats: {}, owners: {}, profiles: {}, deps: {}, flags, stores: {} },
+		lists: { status: {}, cats: {}, owners: {}, profiles: {}, deps: {}, flags: { deprecated: -1 }, stores: {} },
 		catMode: "any",
 		dates: { upd: null, created: null },
 		nums: { dl: null, rating: null, size: null, ndeps: null, ndependants: null },
@@ -181,7 +182,12 @@ export function parseNumRange(v: unknown): NumRange | null {
 export function parseCriteria(v: unknown, base: Criteria = defaultCriteria()): Criteria | null {
 	if (!isRecord(v)) return null;
 	const lists = { ...base.lists };
-	if (isRecord(v.lists)) for (const k of LIST_KEYS) lists[k] = parseTriMap(v.lists[k]) ?? base.lists[k];
+	if (isRecord(v.lists))
+		for (const k of LIST_KEYS) {
+			const m = parseTriMap(v.lists[k]);
+			const known = FIXED_ITEMS[k];
+			lists[k] = m ? (known ? Object.fromEntries(Object.entries(m).filter(([x]) => known.includes(x))) : m) : base.lists[k];
+		}
 	const dates = { ...base.dates };
 	if (isRecord(v.dates)) for (const k of DATE_KEYS) dates[k] = v.dates[k] == null ? null : (parseDateRange(v.dates[k]) ?? null);
 	const nums = { ...base.nums };

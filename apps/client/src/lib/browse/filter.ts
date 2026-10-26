@@ -28,8 +28,6 @@ export function depsState(p: SlimPkg, f: ProfileFacts): "none" | "inProfile" | "
 export function flagsOf(p: SlimPkg): string[] {
 	const out: string[] = [];
 	if (p.dep) out.push("deprecated");
-	if (p.nsfw) out.push("nsfw");
-	if (p.pinned) out.push("pinned");
 	return out;
 }
 

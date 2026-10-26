@@ -9,7 +9,7 @@ export interface View {
 	criteria: Criteria;
 }
 
-/** Built-in views build on `base` so the default exclusions (deprecated, NSFW) are kept. */
+/** Built-in views build on `base` so the default exclusion (deprecated) is kept. */
 export function builtinViews(base: Criteria): View[] {
 	const b = { ...base, query: "" };
 	return [

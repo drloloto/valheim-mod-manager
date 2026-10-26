@@ -1,13 +1,98 @@
 <script lang="ts">
-	// Sanitized markdown (see lib/markdown.ts). Links never navigate the WebView: every click on an
-	// anchor is handed to `onlink`, broken images are hidden instead of showing a frame.
-	import { renderMarkdown } from "#lib/markdown.js";
+	// Sanitized markdown (see lib/markdown.ts) with heading anchors and in-text search. Links never
+	// navigate the WebView: every click on an anchor is handed to `onlink`, broken images are hidden
+	// instead of showing a frame. `query` marks its matches; `active` is the match scrolled into view.
+	import { tick } from "svelte";
+	import { highlight, renderDoc, type Heading } from "#lib/markdown.js";
 	import { cn } from "@vmm/ui/utils.js";
 
-	let { source, onlink, class: className }: { source: string; onlink: (href: string) => void; class?: string } = $props();
+	let {
+		source,
+		onlink,
+		class: className,
+		query = "",
+		active = 0,
+		onheadings,
+		onhits,
+		onactive,
+	}: {
+		source: string;
+		onlink: (href: string) => void;
+		class?: string;
+		query?: string;
+		active?: number;
+		onheadings?: (headings: Heading[]) => void;
+		onhits?: (count: number) => void;
+		/** The heading being read (the last one above the top of the scroll container), as a site's "on this page" list tracks it. */
+		onactive?: (id: string) => void;
+	} = $props();
 
-	const html = $derived(renderMarkdown(source));
+	const doc = $derived(renderDoc(source));
 	let root = $state<HTMLDivElement | null>(null);
+	let marks = $state.raw<HTMLElement[]>([]);
+
+	$effect(() => {
+		onheadings?.(doc.headings);
+	});
+
+	// Marks follow the HTML and the query; `tick` lets `{@html}` land before the text nodes are split.
+	$effect(() => {
+		const el = root;
+		const q = query;
+		void doc.html;
+		if (!el) return;
+		let stale = false;
+		tick().then(() => {
+			if (stale) return;
+			marks = highlight(el, q);
+			onhits?.(marks.length);
+		});
+		return () => {
+			stale = true;
+		};
+	});
+
+	$effect(() => {
+		const mark = marks[active];
+		for (const m of marks) m.classList.toggle("md-hit-active", m === mark);
+		mark?.scrollIntoView({ block: "center" });
+	});
+
+	// Scroll spy on the nearest scroll container (the panel itself, or the reading view's content).
+	$effect(() => {
+		const el = root;
+		void doc.html;
+		if (!el) return;
+		const scroller = el.closest(".scroll-y");
+		const target: EventTarget = scroller ?? window;
+		let frame = 0;
+		const report = () => {
+			frame = 0;
+			// The reading line: below a bar that sticks to the top of the scroll container, else its top edge.
+			const bar = scroller?.querySelector("[data-doc-bar]");
+			const top = bar ? bar.getBoundingClientRect().bottom : scroller ? scroller.getBoundingClientRect().top : 0;
+			let id = "";
+			for (const h of el.querySelectorAll<HTMLElement>("h1[id], h2[id], h3[id], h4[id]")) {
+				if (id && h.getBoundingClientRect().top - top > 24) break;
+				id = h.id;
+			}
+			onactive?.(id);
+		};
+		const onscroll = () => {
+			if (!frame) frame = requestAnimationFrame(report);
+		};
+		target.addEventListener("scroll", onscroll, { passive: true });
+		tick().then(report);
+		return () => {
+			target.removeEventListener("scroll", onscroll);
+			if (frame) cancelAnimationFrame(frame);
+		};
+	});
+
+	/** Scrolls the heading with this anchor id into view. */
+	export function jumpTo(id: string) {
+		root?.querySelector(`[id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "start" });
+	}
 
 	function click(e: MouseEvent) {
 		const a = (e.target as HTMLElement | null)?.closest("a");
@@ -15,7 +100,7 @@
 		e.preventDefault();
 		const href = a.getAttribute("href") ?? "";
 		if (href.startsWith("#")) {
-			root?.querySelector(`[id="${CSS.escape(href.slice(1))}"]`)?.scrollIntoView({ block: "start" });
+			jumpTo(decodeURIComponent(href.slice(1)));
 			return;
 		}
 		if (href) onlink(href);
@@ -27,7 +112,7 @@
 	}
 </script>
 
-<!-- eslint-disable svelte/no-at-html-tags -- renderMarkdown sanitizes with DOMPurify -->
+<!-- eslint-disable svelte/no-at-html-tags -- renderDoc sanitizes with DOMPurify -->
 <div bind:this={root} class={cn("md selectable", className)} onclick={click} onerrorcapture={hideBroken} role="presentation">
-	{@html html}
+	{@html doc.html}
 </div>
