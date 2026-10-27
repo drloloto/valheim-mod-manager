@@ -93,3 +93,23 @@ describe("highlight", () => {
 		expect(el.querySelector("p")?.childNodes).toHaveLength(1);
 	});
 });
+
+describe("headings as authors write them", () => {
+	it("takes a paragraph of bold text as a heading one level below the last real one", () => {
+		const doc = renderDoc("**0.15.3**\n* fix\n\n**0.15.2**\n* other\n\n## Version 0.11.5\n\n**Changes:**\n\nA **bold** word in a sentence.");
+		expect(doc.headings.map((h) => [h.text, h.level])).toEqual([
+			["0.15.3", 3],
+			["0.15.2", 3],
+			["Version 0.11.5", 2],
+			["Changes:", 3],
+		]);
+		expect(doc.html).toContain('<h3 id="0153"><strong>0.15.3</strong></h3>');
+		expect(doc.html).toContain("<p>A <strong>bold</strong> word in a sentence.</p>");
+	});
+
+	it("draws an empty heading as a rule and leaves it out of the outline", () => {
+		const doc = renderDoc("# What\n\n#\n\n## Incompatible");
+		expect(doc.html).toContain("<hr>");
+		expect(outlineOf(doc.headings).map((n) => [n.text, n.children.map((c) => c.text)])).toEqual([["What", ["Incompatible"]]]);
+	});
+});

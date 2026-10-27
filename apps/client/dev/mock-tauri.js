@@ -250,7 +250,7 @@
 			if (kind === "changelog")
 				return id.endsWith("Pack_Valheim")
 					? ""
-					: `## ${p.ver}\n\n- Fixed a crash on world load\n- Added config option \`Speed\`\n\n## 0.9.0\n\n- Initial release`;
+					: `**${p.ver}**\n* Fixed a crash on world load\n* Added config option \`Speed\`\n\n**0.9.1**\n* Smaller fixes\n\n## Version 0.9.0 - First release\n\n- Initial release`;
 			return [
 				`# ${p.name}`,
 				`![Banner](https://picsum.photos/seed/${encodeURIComponent(id)}/640/200)`,
@@ -275,7 +275,7 @@
 					}
 				: null,
 		get_wiki_page: ({ page }) =>
-			`## Page ${page}\n\nWiki text with an image:\n\n![](https://picsum.photos/seed/wiki${page}/480/160)\n\n1. Step one\n2. Step two`,
+			`## Page ${page}\n\nWiki text with an image:\n\n![](https://picsum.photos/seed/wiki${page}/480/160)\n\n### Setup\n\n1. Step one\n2. Step two\n\n### Options\n\nMore text.`,
 		get_settings: () => settings,
 		thunderstore_categories: () => [
 			{ name: "Modpacks", slug: "modpacks" },

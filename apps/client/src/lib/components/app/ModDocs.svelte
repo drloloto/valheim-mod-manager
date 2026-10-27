@@ -33,12 +33,14 @@
 	let page = $state<string | null>(null);
 	let md = $state<string | null>(null);
 	let error = $state<string | null>(null);
+	// Bumped by "Try again": failed requests are not cached, so loading once more asks the store again.
+	let attempt = $state(0);
 
 	// The wiki opens on its first page; switching packages resets the choice.
 	const activePage = $derived(page && wiki?.pages.some((p) => p.id === page) ? page : (wiki?.pages[0]?.id ?? null));
 
 	$effect(() => {
-		const key = { id: pkg.id, version, tab, page: activePage };
+		const key = { id: pkg.id, version, tab, page: activePage, attempt };
 		md = null;
 		error = null;
 		const req =
@@ -57,7 +59,7 @@
 				if (current(key)) error = e instanceof Error ? e.message : String(e);
 			});
 		function current(k: typeof key) {
-			return k.id === pkg.id && k.version === version && k.tab === tab && k.page === activePage;
+			return k.id === pkg.id && k.version === version && k.tab === tab && k.page === activePage && k.attempt === attempt;
 		}
 	});
 
@@ -69,11 +71,22 @@
 	// active match restarts whenever the matches change.
 	let view = $state<{ jumpTo: (id: string) => void } | null>(null);
 	let headings = $state.raw<Heading[]>([]);
-	const tree = $derived(outlineOf(headings));
+	// The wiki's pages and the open page's headings are one navigation: pages on top, the open page's
+	// headings below it, as a documentation site's sidebar shows them.
+	const PAGE = "page:";
+	const pages = $derived(tab === "wiki" && wiki && wiki.pages.length > 1 ? wiki.pages : []);
+	const tree = $derived.by(() => {
+		const own = outlineOf(headings);
+		if (!pages.length) return own;
+		return pages.map((p) => ({ id: PAGE + p.id, text: p.title, level: 0, children: p.id === activePage && md?.trim() ? own : [] }));
+	});
 	let activeId = $state("");
 	// The wide dialog and the panel are separate instances, so the initial value is all that is needed.
 	// svelte-ignore state_referenced_locally
 	let outlineOpen = $state(wide);
+	// Without its list the wiki has no way to the other pages, so there it starts open in the panel too.
+	let wikiNavOpen = $state(true);
+	const navOpen = $derived(pages.length ? wikiNavOpen : outlineOpen);
 	let query = $state("");
 	let hits = $state(0);
 	let active = $state(0);
@@ -96,22 +109,17 @@
 		}
 	}
 	function toggleOutline() {
-		outlineOpen = !outlineOpen;
+		if (pages.length) wikiNavOpen = !wikiNavOpen;
+		else outlineOpen = !outlineOpen;
 	}
 	function jump(id: string) {
-		view?.jumpTo(id);
+		if (id.startsWith(PAGE)) page = id.slice(PAGE.length);
+		else view?.jumpTo(id);
 	}
 </script>
 
 <div class={wide ? "flex min-h-0 flex-1 flex-col" : "flex flex-col"}>
-	{#if tab === "wiki" && wiki && wiki.pages.length > 1}
-		<div class="flex flex-wrap gap-1 border-b px-5 py-2.5">
-			{#each wiki.pages as p (p.id)}
-				<Button size="sm" variant={p.id === activePage ? "secondary" : "ghost"} class="h-6 px-2 text-xs" onclick={() => (page = p.id)}>{p.title}</Button>
-			{/each}
-		</div>
-	{/if}
-	{#if md?.trim()}
+	{#if md?.trim() || pages.length}
 		<!-- In the panel the whole aside scrolls; the bar and the opened outline stay visible while reading,
 		     as a site's "on this page" list does on a narrow screen. -->
 		<div class={wide ? "contents" : "bg-panel sticky top-0 z-10"} data-doc-bar>
@@ -119,10 +127,10 @@
 				{#if tree.length}
 					<Button
 						size="sm"
-						variant={outlineOpen ? "secondary" : "ghost"}
+						variant={navOpen ? "secondary" : "ghost"}
 						class="h-7 w-7 shrink-0 p-0"
 						title={t("detail.outline")}
-						aria-pressed={outlineOpen}
+						aria-pressed={navOpen}
 						onclick={toggleOutline}
 					>
 						<TableOfContents class="size-3.5" />
@@ -154,18 +162,22 @@
 					</Button>
 				{/if}
 			</div>
-			{#if outlineOpen && tree.length && !wide}
-				<DocOutline nodes={tree} active={activeId} onjump={jump} class="scroll-y max-h-56 border-b px-3 py-2" />
+			{#if navOpen && tree.length && !wide}
+				<DocOutline nodes={tree} active={activeId || PAGE + activePage} onjump={jump} class="scroll-y max-h-56 border-b px-3 py-2" />
 			{/if}
 		</div>
 	{/if}
 	<div class={wide ? "flex min-h-0 flex-1" : "flex flex-col"}>
-		{#if wide && outlineOpen && tree.length && md?.trim()}
-			<DocOutline nodes={tree} active={activeId} onjump={jump} class="scroll-y w-56 shrink-0 border-r px-3 py-3" />
+		{#if wide && navOpen && tree.length && (md?.trim() || pages.length)}
+			<DocOutline nodes={tree} active={activeId || PAGE + activePage} onjump={jump} class="scroll-y w-56 shrink-0 border-r px-3 py-3" />
 		{/if}
 		<div class={wide ? "scroll-y min-h-0 flex-1 px-6 py-5" : "px-5 py-4"}>
 			{#if error}
-				<p class="text-destructive-text text-sm">{t("detail.docsFailed", { e: error })}</p>
+				<div class="flex flex-col items-start gap-2">
+					<p class="text-destructive-text text-sm">{t("detail.docsFailed")}</p>
+					<p class="text-muted-foreground text-meta selectable">{error}</p>
+					<Button size="sm" variant="outline" onclick={() => attempt++}>{t("detail.docsRetry")}</Button>
+				</div>
 			{:else if md === null}
 				<p class="text-muted-foreground text-sm">{t("common.loading")}</p>
 			{:else if !md.trim()}

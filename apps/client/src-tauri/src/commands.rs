@@ -353,12 +353,39 @@ pub async fn get_package_doc(ctx: State<'_, AppCtx>, id: String, version: String
         }
     }
     let pkg = get_package(ctx.clone(), id).await?;
-    let md = thunderstore::fetch_doc_any(&ctx.client, &pkg, &version, kind).await?;
+    let md = match thunderstore::fetch_doc_any(&ctx.client, &pkg, &version, kind).await {
+        Ok(md) => md,
+        // The doc endpoints fail for some packages on every try (Thunderstore answers 500); the zip
+        // carries the same file. Only the store's error is shown when the zip does not help either.
+        Err(store_error) => match doc_from_zip(&ctx, &pkg, &version, kind).await {
+            Ok(Some(md)) => md,
+            _ => return Err(store_error),
+        },
+    };
     // An empty answer is not cached: a store hiccup must not look like "no readme" for a week.
     if !md.trim().is_empty() {
         let _ = crate::util::write_atomic(&cache, md.as_bytes());
     }
     Ok(md)
+}
+
+/// Readme or changelog from the version's zip: the one in the download cache, else downloaded into it
+/// (an install of that version then reuses it). Zips above `DOC_ZIP_MAX` are not fetched for a text file.
+async fn doc_from_zip(ctx: &AppCtx, pkg: &Pkg, version: &str, kind: thunderstore::DocKind) -> Result<Option<String>> {
+    let zip = ctx.paths.zip_cache(&pkg.id, version);
+    if !zip.exists() {
+        let size = pkg.versions.iter().find(|v| v.v == version).map_or(0, |v| v.size);
+        if size > thunderstore::DOC_ZIP_MAX {
+            return Ok(None);
+        }
+        let res = ctx.client.get(thunderstore::download_url_of(pkg, version)).send().await?;
+        if !res.status().is_success() {
+            return Err(AppError::Network(format!("HTTP {}", res.status())));
+        }
+        let bytes = res.bytes().await?;
+        crate::util::write_atomic(&zip, &bytes)?;
+    }
+    thunderstore::doc_in_zip(std::io::BufReader::new(std::fs::File::open(&zip)?), kind)
 }
 
 // ---- Publish as a Thunderstore modpack ----

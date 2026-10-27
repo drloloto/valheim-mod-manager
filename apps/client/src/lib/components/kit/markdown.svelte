@@ -55,6 +55,7 @@
 	$effect(() => {
 		const mark = marks[active];
 		for (const m of marks) m.classList.toggle("md-hit-active", m === mark);
+		if (mark) reveal(mark);
 		mark?.scrollIntoView({ block: "center" });
 	});
 
@@ -72,7 +73,9 @@
 			const bar = scroller?.querySelector("[data-doc-bar]");
 			const top = bar ? bar.getBoundingClientRect().bottom : scroller ? scroller.getBoundingClientRect().top : 0;
 			let id = "";
-			for (const h of el.querySelectorAll<HTMLElement>("h1[id], h2[id], h3[id], h4[id]")) {
+			for (const h of el.querySelectorAll<HTMLElement>("h1[id], h2[id], h3[id], h4[id], h5[id], h6[id]")) {
+				// A heading inside a closed <details> has no box; it is not where the reader is.
+				if (!h.getClientRects().length) continue;
 				if (id && h.getBoundingClientRect().top - top > 24) break;
 				id = h.id;
 			}
@@ -91,7 +94,15 @@
 
 	/** Scrolls the heading with this anchor id into view. */
 	export function jumpTo(id: string) {
-		root?.querySelector(`[id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "start" });
+		const target = root?.querySelector<HTMLElement>(`[id="${CSS.escape(id)}"]`);
+		if (!target) return;
+		reveal(target);
+		target.scrollIntoView({ block: "start" });
+	}
+
+	// Readmes fold sections into <details>; a heading or match inside a closed one opens it first.
+	function reveal(node: HTMLElement) {
+		for (let d = node.closest("details"); d && root?.contains(d); d = d.parentElement?.closest("details") ?? null) d.open = true;
 	}
 
 	function click(e: MouseEvent) {

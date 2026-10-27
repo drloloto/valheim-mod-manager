@@ -21,7 +21,23 @@ const ALLOWED_SCHEME = /^(https?:|mailto:|#)/i;
 const ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
 
 // The headings of the document being parsed; `marked.parse` is synchronous, so one collector suffices.
-let collector: { headings: Heading[]; seen: Map<string, number> } | null = null;
+let collector: { headings: Heading[]; seen: Map<string, number>; level: number } | null = null;
+
+// Changelogs often mark a version with a paragraph of bold text ("**1.2.0**") instead of a heading. Such
+// a paragraph, short enough to be a title, becomes a heading one level below the last real one.
+const PSEUDO_MAX = 80;
+
+function headingHtml(inner: string, depth: number): string {
+	const text = plainText(inner);
+	let id = slugify(text) || "section";
+	if (collector) {
+		const n = collector.seen.get(id) ?? 0;
+		collector.seen.set(id, n + 1);
+		if (n) id = `${id}-${n}`;
+		collector.headings.push({ id, text, level: depth });
+	}
+	return `<h${depth} id="${id}">${inner}</h${depth}>\n`;
+}
 
 function slugify(text: string): string {
 	return text
@@ -48,15 +64,19 @@ function hook() {
 		renderer: {
 			heading({ tokens, depth }: Tokens.Heading) {
 				const inner = this.parser.parseInline(tokens);
-				const text = plainText(inner);
-				let id = slugify(text) || "section";
-				if (collector) {
-					const n = collector.seen.get(id) ?? 0;
-					collector.seen.set(id, n + 1);
-					if (n) id = `${id}-${n}`;
-					collector.headings.push({ id, text, level: depth });
+				// An empty heading ("#" alone) is used as a divider: it draws a rule, not an untitled section.
+				if (!plainText(inner)) return "<hr>\n";
+				if (collector) collector.level = depth;
+				return headingHtml(inner, depth);
+			},
+			paragraph({ tokens }: Tokens.Paragraph) {
+				const inner = this.parser.parseInline(tokens);
+				const own = tokens.filter((t) => !(t.type === "text" && !t.raw.trim()));
+				if (own.length === 1 && own[0].type === "strong") {
+					const text = plainText(inner);
+					if (text && text.length <= PSEUDO_MAX) return headingHtml(inner, collector?.level ? Math.min(collector.level + 1, 6) : 3);
 				}
-				return `<h${depth} id="${id}">${inner}</h${depth}>\n`;
+				return `<p>${inner}</p>\n`;
 			},
 		},
 	});
@@ -74,7 +94,7 @@ function hook() {
 /** Sanitized HTML plus the headings in document order (their ids are the anchors in the HTML). */
 export function renderDoc(source: string): { html: string; headings: Heading[] } {
 	hook();
-	collector = { headings: [], seen: new Map() };
+	collector = { headings: [], seen: new Map(), level: 0 };
 	const html = marked.parse(source, { async: false });
 	const headings = collector.headings;
 	collector = null;

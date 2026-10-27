@@ -134,6 +134,27 @@ pub async fn fetch_doc_any(client: &reqwest::Client, pkg: &Pkg, version: &str, k
     }
 }
 
+/// The largest package zip downloaded only to read its readme or changelog.
+pub const DOC_ZIP_MAX: u64 = 64 * 1024 * 1024;
+
+/// Readme or changelog from the package zip itself (`README.md` / `CHANGELOG.md` at the root, any case):
+/// the fallback when the stores' doc endpoints fail. Thunderstore answers 500 for some packages on every
+/// try, although the zip carries the file. `None` when the zip has no such file.
+pub fn doc_in_zip<R: std::io::Read + std::io::Seek>(zip: R, kind: DocKind) -> Result<Option<String>> {
+    let wanted = match kind {
+        DocKind::Readme => "readme.md",
+        DocKind::Changelog => "changelog.md",
+    };
+    let mut archive = zip::ZipArchive::new(zip)?;
+    let Some(index) = (0..archive.len()).find(|&i| archive.name_for_index(i).is_some_and(|n| n.eq_ignore_ascii_case(wanted))) else {
+        return Ok(None);
+    };
+    let mut file = archive.by_index(index)?;
+    let mut bytes = Vec::new();
+    std::io::Read::read_to_end(&mut file, &mut bytes)?;
+    Ok(Some(String::from_utf8_lossy(&bytes).trim_start_matches('\u{feff}').to_string()))
+}
+
 pub fn wiki_url(ns: &str, name: &str) -> String {
     format!("{EXPERIMENTAL_API}/package/{ns}/{name}/wiki/")
 }
@@ -1393,6 +1414,23 @@ mod tests {
         assert!(apply(&store, d.path(), store.get(), &idx.source.clone(), FetchOutcome::Changed { source: None, chunks: broken }, None).await.is_err());
         assert!(Arc::ptr_eq(&idx, &store.get().unwrap()));
         assert_eq!(load(d.path()).unwrap().fetched_at, idx.fetched_at);
+    }
+
+    #[test]
+    fn docs_are_read_from_the_package_zip() {
+        use std::io::{Cursor, Write};
+        let mut w = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let opts = zip::write::SimpleFileOptions::default();
+        w.start_file("manifest.json", opts).unwrap();
+        w.write_all(b"{}").unwrap();
+        w.start_file("README.md", opts).unwrap();
+        w.write_all("\u{feff}# Better Trader".as_bytes()).unwrap();
+        w.start_file("plugins/CHANGELOG.md", opts).unwrap();
+        w.write_all(b"not the root one").unwrap();
+        let bytes = w.finish().unwrap().into_inner();
+        assert_eq!(doc_in_zip(Cursor::new(&bytes), DocKind::Readme).unwrap().as_deref(), Some("# Better Trader"));
+        assert_eq!(doc_in_zip(Cursor::new(&bytes), DocKind::Changelog).unwrap(), None);
+        assert!(doc_in_zip(Cursor::new(b"no zip".to_vec()), DocKind::Readme).is_err());
     }
 
     #[test]

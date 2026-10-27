@@ -19,6 +19,7 @@ All notable changes to this project are documented here. The format follows
   default filter token names only "deprecated".
 - Thunderstore's "pinned" marker and its filter value are gone from Browse.
 - The Installed tab counts the enabled mods; its tooltip gives enabled and total.
+- A wiki has one navigation instead of two: its pages and, below the open page, that page's headings.
 
 ### Fixed
 
@@ -27,6 +28,12 @@ All notable changes to this project are documented here. The format follows
   only Hexium has (or that it lists but has not published), and the empty answer was cached for a week.
   Readme and changelog now come from the store that has the version, with the other store as the fallback,
   and an empty answer is never cached. The empty message names the version and the stores asked.
+- Readme and changelog of packages whose store endpoint fails on every try (Thunderstore answers 500 for
+  some) are read from the package zip instead, which is kept for a later install. When that fails too, the
+  panel says so in words and offers "Try again" instead of showing a raw HTTP error.
+- Changelogs that mark versions with a bold line (`**1.2.0**`) instead of a heading list those versions in
+  the outline. An empty `#` used as a divider draws a rule instead of an untitled outline entry, and a jump
+  or search hit inside a folded `<details>` section opens it.
 
 ## [0.4.3] - 2026-10-23
 
