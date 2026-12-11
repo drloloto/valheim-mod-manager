@@ -4,7 +4,7 @@ updates:
   - package-ecosystem: bun
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       npm-minor:
         update-types: [minor, patch]
@@ -12,17 +12,31 @@ updates:
       # SvelteKit 3 declares typescript ^6 as its peer range; a major bump fails the install until it moves.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # vite-plus and the `vite` alias (vite-plus-core) in the catalog must move together, and Dependabot only
+      # raises the first: the build then refuses to start. Run `vp migrate` by hand.
+      - dependency-name: vite-plus
   - package-ecosystem: cargo
     directory: /apps/client/src-tauri
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       cargo-minor:
         update-types: [minor, patch]
+    ignore:
+      # Both need code changes (see "Where help is welcome" in CONTRIBUTING.md). aes-gcm only serves the gist
+      # sync, which companion 0.5 removes.
+      - dependency-name: aes-gcm
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: zip
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /apps/companion
     schedule:
       interval: monthly
+    ignore:
+      # LTS lines only, moved by hand together with .node-version
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
