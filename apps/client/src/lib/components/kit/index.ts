@@ -35,6 +35,7 @@ export { default as InstallState } from "./install-state.svelte";
 export { default as SourceBadge } from "./source-badge.svelte";
 
 // Re-exports of the shadcn primitives so app code knows a single import path.
+export { Badge } from "@vmm/ui/components/ui/badge/index.js";
 export { Button } from "@vmm/ui/components/ui/button/index.js";
 export { Input } from "@vmm/ui/components/ui/input/index.js";
 export { Label } from "@vmm/ui/components/ui/label/index.js";

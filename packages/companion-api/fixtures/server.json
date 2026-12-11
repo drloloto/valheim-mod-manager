@@ -1,0 +1,15 @@
+{
+	"protocol": 1,
+	"minClientProtocol": 1,
+	"v": 1,
+	"updatedAt": 1760000000000,
+	"server": { "name": "Example", "world": "Midgard" },
+	"manifest": {
+		"hash": "sha256:11",
+		"generatedAt": 1760000000000,
+		"mods": [{ "id": "a-A", "version": "1.0.0", "explicit": true, "requiredBy": [] }]
+	},
+	"configs": [{ "path": "a.cfg", "contentBase64": "YQ==" }],
+	"configsSkipped": [],
+	"release": null
+}

@@ -1,0 +1,11 @@
+{
+	"protocol": 1,
+	"minClientProtocol": 1,
+	"schema": 1,
+	"generatedAt": 1760000000000,
+	"server": { "name": "Example", "world": "Midgard", "gameVersion": null, "bepinex": null },
+	"mods": [{ "id": "a-A", "version": "1.0.0", "explicit": true, "requiredBy": [] }],
+	"configs": { "a.cfg": "sha256:00" },
+	"hash": "sha256:11",
+	"features": { "publish": true, "modManager": true }
+}

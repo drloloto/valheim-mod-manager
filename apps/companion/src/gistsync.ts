@@ -3,6 +3,7 @@
 //   server.json   written by the companion: what the server runs now (lock + configs) and the release status
 // Players and the admin only ever need the sync code (gist id + secret). The companion polls the gist, hands a
 // new release to the existing staging pipeline and reports back. No port is published for any of this.
+import { declared, refuseClient } from "./protocol";
 import { readFile } from "fs/promises";
 import { join } from "path";
 import { walkConfigs } from "./configdir";
@@ -30,6 +31,8 @@ export interface ConfigFile {
 
 /** release.json as the admin writes it. `id` is the admin's own id; the companion handles each id once. */
 export interface ReleaseFile {
+	/** the sender's protocol; missing before client 0.6.0 */
+	protocol?: number;
 	v: 1;
 	id: string;
 	createdAt: number;
@@ -59,6 +62,8 @@ export interface ReleaseStatus {
 
 /** server.json as the companion writes it. */
 export interface ServerFile {
+	protocol: number;
+	minClientProtocol: number;
 	v: 1;
 	updatedAt: number;
 	server: { name: string; world: string };
@@ -96,12 +101,16 @@ export interface SyncDeps {
 	saveState(s: SyncState): Promise<void>;
 	log(line: string): void;
 	now?: () => number;
+	/** tests only; the default is MIN_CLIENT_PROTOCOL */
+	minClientProtocol?: number;
 }
 
 const emptyState = (): SyncState => ({ lastReleaseId: null, release: null, lastServerHash: null });
 
-function validateRelease(raw: unknown): ReleaseFile {
+function validateRelease(raw: unknown, minClient?: number): ReleaseFile {
 	const r = raw as Partial<ReleaseFile> | null;
+	const refused = refuseClient(r?.protocol, minClient);
+	if (refused) throw new Error(refused);
 	if (!r || r.v !== 1) throw new Error("release.json: unsupported version");
 	if (typeof r.id !== "string" || !/^[A-Za-z0-9._-]{1,64}$/.test(r.id)) throw new Error("release.json: id missing or invalid");
 	if (!Array.isArray(r.mods)) throw new Error("release.json: mods must be an array");
@@ -133,7 +142,7 @@ export async function syncOnce(d: SyncDeps): Promise<{ handled: string | null; w
 		try {
 			const raw = openJson<{ id?: unknown }>(d.key, RELEASE_FILE, files[RELEASE_FILE].text);
 			if (typeof raw?.id === "string" && raw.id) id = raw.id;
-			rel = validateRelease(raw);
+			rel = validateRelease(raw, d.minClientProtocol);
 		} catch (e) {
 			bad = (e as Error).message;
 		}
@@ -171,6 +180,7 @@ export async function syncOnce(d: SyncDeps): Promise<{ handled: string | null; w
 
 	const snap = await d.snapshot();
 	const body: Omit<ServerFile, "updatedAt"> = {
+		...declared,
 		v: 1,
 		server: snap.server,
 		manifest: snap.manifest

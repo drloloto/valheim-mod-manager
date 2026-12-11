@@ -62,6 +62,8 @@ export const de: Record<MessageKey, string> = {
 	"status.server": "{name}: {state}",
 	"chip.checking": "prüfe…",
 	"chip.unreachable": "nicht erreichbar",
+	"chip.outdatedClient": "App aktualisieren",
+	"chip.outdatedCompanion": "Companion veraltet",
 	"chip.inSync": "synchron",
 	"chip.differs": "{what} anders",
 	"chip.mods": "{n} Mods",
@@ -82,7 +84,7 @@ export const de: Record<MessageKey, string> = {
 
 	"server.addTitle": "Server hinzufügen",
 	"server.addDesc":
-		"Einfügen, was dein Admin dir gegeben hat: eine Adresse wie 10.10.10.123:9002 oder einen Sync-Code (vmm1.…). Du bekommst ein Profil mit genau den Mods, Versionen und Configs des Servers.",
+		"Einfügen, was dein Admin dir gegeben hat: eine Adresse wie 192.168.1.10:9002 oder einen Sync-Code (vmm1.…). Du bekommst ein Profil mit genau den Mods, Versionen und Configs des Servers.",
 	"server.check": "Prüfen",
 	"server.checking": "Prüfe…",
 	"server.discoveredMods": "{n} Mods",
@@ -96,7 +98,7 @@ export const de: Record<MessageKey, string> = {
 	"server.menuPublish": "Auf Server veröffentlichen…",
 	"server.linkTitle": "Server verknüpfen",
 	"server.linkDesc":
-		"Adresse des Companions auf deinem Dedicated Server (http://10.10.10.123:9002) oder der Sync-Code von deinem Admin (vmm1.…). Die Mods des Servers kommen in der Server-Version in dieses Profil und bleiben „Vom Server“; deine eigenen Mods bleiben, wie sie sind. Der Token wird nur zum Veröffentlichen gebraucht.",
+		"Adresse des Companions auf deinem Dedicated Server (http://192.168.1.10:9002) oder der Sync-Code von deinem Admin (vmm1.…). Die Mods des Servers kommen in der Server-Version in dieses Profil und bleiben „Vom Server“; deine eigenen Mods bleiben, wie sie sind. Der Token wird nur zum Veröffentlichen gebraucht.",
 	"server.url": "Adresse oder Sync-Code",
 	"server.token": "Token (optional, nur zum Veröffentlichen)",
 	"server.save": "Speichern und prüfen",
@@ -144,6 +146,9 @@ export const de: Record<MessageKey, string> = {
 	"server.willInstall": "{id} {version} wird auf dem Server installiert",
 	"server.willRemove": "{id} {version} wird vom Server entfernt",
 	"server.unreachable": "Server nicht erreichbar: {error}",
+	"server.outdatedClient": "Der Server braucht einen neueren Mod Manager. Aktualisiere diese App; dein Profil wurde nicht verändert.",
+	"server.outdatedCompanion":
+		"Der Companion des Servers ist zu alt für diesen Mod Manager. Bitte den Server-Admin um ein Update; dein Profil wurde nicht verändert.",
 	"server.restarted": "Server neu gestartet.",
 	"server.restartFailed": "Neustart fehlgeschlagen: {message}",
 	"server.gistDesc":
@@ -189,6 +194,7 @@ export const de: Record<MessageKey, string> = {
 	"common.choose": "Wählen…",
 	"common.loading": "Lädt…",
 	"common.name": "Name",
+	"common.experimental": "Experimentell",
 	"common.done": "Fertig",
 	"common.copy": "Kopieren",
 	"common.copyFailed": "Kopieren fehlgeschlagen.",
@@ -719,6 +725,7 @@ export const de: Record<MessageKey, string> = {
 	"pm.back": "Alle Profile",
 	"pm.tabGeneral": "Allgemein",
 	"pm.tabServer": "Server & Sync",
+	"pm.serverExperimental": "Der Server-Companion ist noch in Entwicklung. Alles andere in der App funktioniert ohne ihn.",
 	"pm.tabShare": "Teilen & Export",
 	"pm.modsHint": "Wer welche Mods bestimmt",
 	"pm.fromServerLong": "vom Server",

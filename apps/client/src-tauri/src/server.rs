@@ -1,5 +1,6 @@
 //! Linked server (the companion container): fetch its manifest, compare it with the local plan,
 //! adopt its versions, publish the local plan. The manifest is the lock both sides agree on.
+use crate::compat;
 use crate::error::{AppError, Result};
 use crate::models::{PkgSource, Profile, ProfileMod, Resolved, ServerLink, Source, Store};
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -288,7 +289,12 @@ pub async fn fetch_manifest(client: &reqwest::Client, link: &ServerLink) -> Resu
     if !res.status().is_success() {
         return Err(AppError::Network(format!("{url}: HTTP {}", res.status())));
     }
-    Ok(res.json::<Manifest>().await?)
+    compat::read(&res.text().await?)
+}
+
+/// Before anything changes on the server: the companion answers and both sides fit (compat.rs).
+async fn ensure_compatible(client: &reqwest::Client, link: &ServerLink) -> Result<()> {
+    fetch_manifest(client, link).await.map(|_| ())
 }
 
 const MAX_R2Z: usize = 64 * 1024 * 1024;
@@ -500,7 +506,10 @@ pub async fn fetch_sync_code(client: &reqwest::Client, base: &str) -> Option<Str
 pub async fn discover(client: &reqwest::Client, raw: &str) -> Result<Discovery> {
     let url = guess_base(raw)?;
     let link = ServerLink { url: url.clone(), ..Default::default() };
-    let m = fetch_manifest(client, &link).await.map_err(|e| AppError::Network(format!("No companion found at {url}: {e}")))?;
+    let m = fetch_manifest(client, &link).await.map_err(|e| match e {
+        AppError::Incompatible(_) => e,
+        e => AppError::Network(format!("No companion found at {url}: {e}")),
+    })?;
     Ok(Discovery {
         url,
         sync_code: None,
@@ -551,7 +560,8 @@ fn token_of(link: &ServerLink) -> Result<&str> {
 /// Stage a release: the companion pulls the zips and configs, checks them, changes nothing live.
 pub async fn stage(client: &reqwest::Client, link: &ServerLink, body: &StageBody) -> Result<StageResponse> {
     let url = format!("{}/api/releases", normalize_url(&link.url)?);
-    let res = client.post(&url).bearer_auth(token_of(link)?).json(body).send().await?;
+    ensure_compatible(client, link).await?;
+    let res = client.post(&url).bearer_auth(token_of(link)?).header(compat::HEADER, compat::PROTOCOL).json(body).send().await?;
     parse_response(res, "Staging failed").await
 }
 
@@ -559,13 +569,14 @@ pub async fn stage(client: &reqwest::Client, link: &ServerLink, body: &StageBody
 pub async fn apply(client: &reqwest::Client, link: &ServerLink, id: &str, when: &str, at: Option<i64>) -> Result<ApplyResponse> {
     let url = format!("{}/api/releases/{id}/apply", normalize_url(&link.url)?);
     let body = serde_json::json!({ "when": when, "at": at });
-    let res = client.post(&url).bearer_auth(token_of(link)?).json(&body).send().await?;
+    ensure_compatible(client, link).await?;
+    let res = client.post(&url).bearer_auth(token_of(link)?).header(compat::HEADER, compat::PROTOCOL).json(&body).send().await?;
     parse_response(res, "Apply failed").await
 }
 
 pub async fn discard(client: &reqwest::Client, link: &ServerLink, id: &str) -> Result<()> {
     let url = format!("{}/api/releases/{id}", normalize_url(&link.url)?);
-    let res = client.delete(&url).bearer_auth(token_of(link)?).send().await?;
+    let res = client.delete(&url).bearer_auth(token_of(link)?).header(compat::HEADER, compat::PROTOCOL).send().await?;
     parse_response::<serde_json::Value>(res, "Discard failed").await.map(|_| ())
 }
 

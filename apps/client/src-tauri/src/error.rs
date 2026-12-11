@@ -1,3 +1,4 @@
+use crate::compat::Outdated;
 use serde::ser::{Serialize, SerializeStruct, Serializer};
 
 #[derive(Debug, thiserror::Error)]
@@ -10,6 +11,11 @@ pub enum AppError {
     NotFound(String),
     #[error("{0}")]
     Invalid(String),
+    #[error("{}", match .0 {
+        Outdated::Client => "The server needs a newer Mod Manager. Update this app; your profile was not changed.",
+        Outdated::Companion => "The server's companion is too old for this Mod Manager. Ask the server admin to update it; your profile was not changed.",
+    })]
+    Incompatible(Outdated),
     #[error("Valheim was not found. Set the game folder in the settings.")]
     GameNotFound,
 }
@@ -23,6 +29,7 @@ impl AppError {
             AppError::Network(_) => "network",
             AppError::NotFound(_) => "notFound",
             AppError::Invalid(_) => "invalid",
+            AppError::Incompatible(_) => "incompatible",
             AppError::GameNotFound => "gameNotFound",
         }
     }

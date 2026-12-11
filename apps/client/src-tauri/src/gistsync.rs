@@ -237,6 +237,9 @@ pub struct Apply {
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct ReleaseFile {
+    /// The sender's protocol (compat.rs); the companion rejects a release from a client it no longer supports.
+    #[serde(default = "crate::compat::first")]
+    pub protocol: u32,
     pub v: u8,
     pub id: String,
     pub created_at: i64,
@@ -418,12 +421,20 @@ impl Mailbox for GistMailbox {
 pub(crate) async fn read_server<M: Mailbox>(m: &M, key: &Key) -> Result<Option<ServerFile>> {
     let files = m.fetch().await?;
     match files.get(SERVER_FILE) {
-        Some(text) if is_envelope(text) => Ok(Some(open_json(key, SERVER_FILE, text)?)),
+        Some(text) if is_envelope(text) => {
+            let v: serde_json::Value = open_json(key, SERVER_FILE, text)?;
+            Ok(Some(crate::compat::read(&v.to_string())?))
+        }
         _ => Ok(None),
     }
 }
 
+/// Writes release.json, unless the companion behind the gist does not fit this app. Any other trouble with
+/// server.json (not written yet, unreadable) does not stop an admin from publishing.
 pub(crate) async fn publish_release<M: Mailbox>(m: &M, key: &Key, rel: &ReleaseFile) -> Result<()> {
+    if let Err(e @ AppError::Incompatible(_)) = read_server(m, key).await {
+        return Err(e);
+    }
     m.put(RELEASE_FILE, &seal_json(key, RELEASE_FILE, rel)?).await
 }
 
@@ -530,6 +541,7 @@ mod tests {
         futures::executor::block_on(async {
             assert!(read_server(&m, &key).await.unwrap().is_none(), "placeholder is ignored");
             let rel = ReleaseFile {
+                protocol: crate::compat::PROTOCOL,
                 v: 1,
                 id: new_release_id(),
                 created_at: now_ms(),
@@ -586,6 +598,7 @@ mod tests {
         let rt = tokio::runtime::Runtime::new().unwrap();
         let before = rt.block_on(read_server(&m, &key)).unwrap().expect("server.json");
         let rel = ReleaseFile {
+            protocol: crate::compat::PROTOCOL,
             v: 1,
             id: new_release_id(),
             created_at: now_ms(),

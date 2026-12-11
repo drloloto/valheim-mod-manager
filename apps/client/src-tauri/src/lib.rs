@@ -1,5 +1,6 @@
 mod appupdate;
 mod commands;
+mod compat;
 mod config;
 mod error;
 mod game;

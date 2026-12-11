@@ -92,6 +92,8 @@ export default defineConfig({
 						"src-tauri/capabilities/**",
 						"src-tauri/icons/**",
 						"build/**",
+						// the contract with the companion: src/compat.rs tests against it
+						{ pattern: "packages/companion-api/**", base: "workspace" },
 						// Kit writes a fresh timestamp into it on every build; the app never polls it (pollInterval: 0)
 						"!build/_app/version.json",
 					],

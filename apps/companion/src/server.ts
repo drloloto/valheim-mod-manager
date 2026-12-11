@@ -4,6 +4,7 @@
 import { Hono, type Context } from "hono";
 import { join } from "path";
 import { isAuthed, requireFeature, requireToken } from "./auth";
+import { declared, requireProtocol } from "./protocol";
 import { createBackup, deleteBackup, importBackup, inspectBackup, listBackups, restoreFiles, safeId } from "./backups";
 import { listConfigFiles, parseConfigText, type ConfigChange } from "./bepinexconfig";
 import { DEEPLINK_SCHEME, FEATURES, INVITE_URL, PUBLIC_URL, VERSION, getTokenSource, resolveToken, tokenConfigured } from "./config";
@@ -120,6 +121,7 @@ api.get("/status", async (c) => {
 	const world = worlds.find((w) => w.name === info.world) ?? null;
 	const [pending, online] = detailed ? await Promise.all([pendingRelease(), playersOnline()]) : [null, null];
 	return c.json({
+		...declared,
 		companion: {
 			version: VERSION,
 			tokenConfigured: tokenConfigured(),
@@ -184,7 +186,7 @@ api.delete("/sync", async (c) => {
 
 // ---- Staged releases: publish → check → apply now / when idle / at a time ----
 
-api.post("/releases", requireFeature("publish"), async (c) => {
+api.post("/releases", requireFeature("publish"), requireProtocol(), async (c) => {
 	const body = (await c.req.json().catch(() => null)) as StageBody | null;
 	if (!body) return c.json({ error: "JSON body expected" }, 400);
 	try {
@@ -222,7 +224,7 @@ api.delete("/releases/pending/mods", requireFeature("publish"), async (c) =>
 	c.json(await pendingJson(await exclusive(async () => revertMods(await serverInfo())))),
 );
 // { when: "now" | "idle" | "at" | "none", at?: epoch ms, backup?: boolean (default true), force?: boolean }
-api.post("/releases/:id/apply", requireFeature("publish"), async (c) => {
+api.post("/releases/:id/apply", requireFeature("publish"), requireProtocol(), async (c) => {
 	const id = c.req.param("id") ?? "";
 	const { when, at, backup, force } = (await c.req.json().catch(() => ({}))) as { when?: string; at?: number; backup?: boolean; force?: boolean };
 	try {
@@ -254,7 +256,10 @@ api.post("/auth/check", (c) => c.json({ ok: isAuthed(c), tokenConfigured: tokenC
 api.get("/manifest", async (c) => {
 	const m = await currentManifest();
 	if (c.req.header("if-none-match") === `"${m.hash}"`) return c.body(null, 304);
-	return c.json({ ...m, features: { publish: FEATURES.publish, modManager: FEATURES.modManager } }, 200, { ETag: `"${m.hash}"`, "Cache-Control": "no-cache" });
+	return c.json({ ...declared, ...m, features: { publish: FEATURES.publish, modManager: FEATURES.modManager } }, 200, {
+		ETag: `"${m.hash}"`,
+		"Cache-Control": "no-cache",
+	});
 });
 
 api.get("/profile.r2z", requireFeature("modManager"), async () => {
@@ -271,7 +276,7 @@ api.get("/profile.r2z", requireFeature("modManager"), async () => {
 });
 
 // PUT /api/manifest: direct apply without staging (scripts, restore). The client uses /api/releases.
-api.put("/manifest", requireFeature("publish"), async (c) => {
+api.put("/manifest", requireFeature("publish"), requireProtocol(), async (c) => {
 	const body = (await c.req.json().catch(() => null)) as {
 		mods?: unknown;
 		configs?: { path: string; contentBase64: string }[];

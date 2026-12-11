@@ -61,6 +61,8 @@ export const en = {
 	"status.server": "{name}: {state}",
 	"chip.checking": "checking…",
 	"chip.unreachable": "unreachable",
+	"chip.outdatedClient": "update the app",
+	"chip.outdatedCompanion": "companion outdated",
 	"chip.inSync": "in sync",
 	"chip.differs": "{what} differ",
 	"chip.mods": "{n} mods",
@@ -81,7 +83,7 @@ export const en = {
 
 	"server.addTitle": "Add a server",
 	"server.addDesc":
-		"Paste what your admin gave you: an address like 10.10.10.123:9002 or a sync code (vmm1.…). You get a profile with exactly the server's mods, versions and configs.",
+		"Paste what your admin gave you: an address like 192.168.1.10:9002 or a sync code (vmm1.…). You get a profile with exactly the server's mods, versions and configs.",
 	"server.check": "Check",
 	"server.checking": "Checking…",
 	"server.discoveredMods": "{n} mods",
@@ -95,7 +97,7 @@ export const en = {
 	"server.menuPublish": "Publish to server…",
 	"server.linkTitle": "Link a server",
 	"server.linkDesc":
-		"Address of the companion on your dedicated server (http://10.10.10.123:9002) or the sync code your admin gave you (vmm1.…). The server's mods come into this profile in the server's versions and stay “From the server”; your own mods stay as they are. The token is only needed for publishing.",
+		"Address of the companion on your dedicated server (http://192.168.1.10:9002) or the sync code your admin gave you (vmm1.…). The server's mods come into this profile in the server's versions and stay “From the server”; your own mods stay as they are. The token is only needed for publishing.",
 	"server.url": "Address or sync code",
 	"server.token": "Token (optional, publishing only)",
 	"server.save": "Save and check",
@@ -142,6 +144,8 @@ export const en = {
 	"server.willInstall": "{id} {version} will be installed on the server",
 	"server.willRemove": "{id} {version} will be removed from the server",
 	"server.unreachable": "Server not reachable: {error}",
+	"server.outdatedClient": "The server needs a newer Mod Manager. Update this app; your profile was not changed.",
+	"server.outdatedCompanion": "The server's companion is too old for this Mod Manager. Ask the server admin to update it; your profile was not changed.",
 	"server.restarted": "Server restarted.",
 	"server.restartFailed": "Restart failed: {message}",
 	"server.gistDesc":
@@ -187,6 +191,7 @@ export const en = {
 	"common.choose": "Choose…",
 	"common.loading": "Loading…",
 	"common.name": "Name",
+	"common.experimental": "Experimental",
 	"common.done": "Done",
 	"common.copy": "Copy",
 	"common.copyFailed": "Copy failed.",
@@ -716,6 +721,7 @@ export const en = {
 	"pm.back": "All profiles",
 	"pm.tabGeneral": "General",
 	"pm.tabServer": "Server & sync",
+	"pm.serverExperimental": "The server companion is still in development. Everything else in the app works without it.",
 	"pm.tabShare": "Share & export",
 	"pm.modsHint": "Who decides which mods",
 	"pm.fromServerLong": "from the server",

@@ -7,6 +7,7 @@ import { relativeTime } from "#lib/format.js";
 //
 //   checking     no answer yet
 //   unreachable  the companion or the gist did not answer
+//   outdated     it answered, but this app and the companion do not fit: one side needs an update
 //   differs      the profile and the server run different mods or versions → a player adopts, an admin publishes
 //   pending      a release waits on the server (staged, or scheduled) → an admin follows it, a player is told
 //   inSync       nothing to do
@@ -14,7 +15,7 @@ import { relativeTime } from "#lib/format.js";
 // A player sees "differs" before "pending": their job is to match the server. An admin sees "pending"
 // first: after a publish their profile is ahead of the server by definition, and the release is the news.
 
-export type ServerKind = "checking" | "unreachable" | "differs" | "pending" | "inSync";
+export type ServerKind = "checking" | "unreachable" | "outdated" | "differs" | "pending" | "inSync";
 export type ServerTone = "ok" | "warn" | "err" | "muted";
 export type ServerAction = "refresh" | "diff" | "publish";
 
@@ -44,6 +45,15 @@ export function pendingRelease(check: ServerCheck | null): "staged" | "scheduled
 
 export function serverView(check: ServerCheck | null, admin: boolean, t: T): ServerView {
 	if (!check) return { kind: "checking", tone: "muted", pulse: true, text: t("chip.checking"), action: "refresh", release: null };
+	if (check.outdated)
+		return {
+			kind: "outdated",
+			tone: "err",
+			pulse: false,
+			text: t(check.outdated === "client" ? "chip.outdatedClient" : "chip.outdatedCompanion"),
+			action: "refresh",
+			release: null,
+		};
 	if (!check.reachable) return { kind: "unreachable", tone: "err", pulse: false, text: t("chip.unreachable"), action: "refresh", release: null };
 	const release = pendingRelease(check);
 	// A player's own extra mods are no difference (in_sync in commands.rs agrees); an admin's are unpublished.
@@ -75,6 +85,12 @@ export function serverView(check: ServerCheck | null, admin: boolean, t: T): Ser
 	if (!check.inSync) return differs();
 	if (release) return pending();
 	return { kind: "inSync", tone: "ok", pulse: false, text: t("chip.inSync"), action: admin ? "publish" : "refresh", release };
+}
+
+/** Why there is no server state to show: an update one side needs, or the reason it did not answer. */
+export function serverProblem(check: ServerCheck | null, t: T): string {
+	if (check?.outdated) return t(check.outdated === "client" ? "server.outdatedClient" : "server.outdatedCompanion");
+	return t("server.unreachable", { error: check?.error ?? "" });
 }
 
 /** One line for what the server runs: the release's name (or what its transport implies), its id, when it was applied. */

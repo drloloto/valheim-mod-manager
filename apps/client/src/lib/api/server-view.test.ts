@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { releaseLabel, serverView } from "./server-view";
+import { releaseLabel, serverProblem, serverView } from "./server-view";
 import type { ServerCheck } from "./types";
 
 const t = (key: string, p?: Record<string, string | number>) => (p ? `${key}:${Object.values(p).join(",")}` : key);
@@ -47,6 +47,14 @@ describe("serverView: one reading for chip, status bar and dialogs", () => {
 	it("checking and unreachable look the same for everyone and re-check on click", () => {
 		expect(serverView(null, false, t)).toMatchObject({ kind: "checking", pulse: true, action: "refresh" });
 		expect(serverView({ ...base, reachable: false, error: "x" }, true, t)).toMatchObject({ kind: "unreachable", tone: "err", action: "refresh" });
+	});
+
+	it("a mismatch of app and companion names the side to update, not the network", () => {
+		const off = { ...base, reachable: false, error: "x" };
+		expect(serverView({ ...off, outdated: "client" }, false, t)).toMatchObject({ kind: "outdated", tone: "err", text: "chip.outdatedClient" });
+		expect(serverView({ ...off, outdated: "companion" }, true, t).text).toBe("chip.outdatedCompanion");
+		expect(serverProblem({ ...off, outdated: "companion" }, t)).toBe("server.outdatedCompanion");
+		expect(serverProblem(off, t)).toContain("server.unreachable");
 	});
 
 	it("a player who differs from the server is sent to adopt, counts first", () => {

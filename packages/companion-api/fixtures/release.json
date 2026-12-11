@@ -1,0 +1,11 @@
+{
+	"protocol": 1,
+	"v": 1,
+	"id": "rel-example",
+	"createdAt": 1760000000000,
+	"message": "Valheim Mod Manager: profile Example",
+	"name": "Example",
+	"mods": [{ "id": "a-A", "version": "1.0.0", "explicit": true, "requiredBy": [], "source": "thunderstore" }],
+	"configs": [{ "path": "a.cfg", "contentBase64": "YQ==" }],
+	"apply": { "when": "idle" }
+}

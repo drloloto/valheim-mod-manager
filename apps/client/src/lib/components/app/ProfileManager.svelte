@@ -10,6 +10,7 @@
 	import Plus from "@lucide/svelte/icons/plus";
 	import Server from "@lucide/svelte/icons/server";
 	import {
+		Badge,
 		Button,
 		ConfirmDialog,
 		Dialog,
@@ -355,6 +356,10 @@
 						<Button size="sm" variant="destructive" onclick={() => (deleteOpen = true)}>{t("profile.delete")}</Button>
 					</SettingRow>
 				{:else if tab === "server"}
+					<p class="text-muted-foreground flex items-center gap-2 border-b py-3 text-xs">
+						<Badge variant="outline">{t("common.experimental")}</Badge>
+						{t("pm.serverExperimental")}
+					</p>
 					{#if !current.active}
 						<div class="flex flex-col items-start gap-3 py-5">
 							<p class="text-muted-foreground max-w-[520px] text-xs">
@@ -395,7 +400,7 @@
 						{#if store.server}
 							<SettingRow label={t("pm.currentRelease")} hint={t("pm.currentReleaseHint")} align="center">
 								<span class="text-foreground-soft text-xs"
-									>{store.serverStatus?.reachable ? releaseLabel(store.serverStatus.current, t) : t("chip.unreachable")}</span
+									>{store.serverStatus?.reachable ? releaseLabel(store.serverStatus.current, t) : store.serverViewNow.text}</span
 								>
 							</SettingRow>
 						{/if}
@@ -474,7 +479,7 @@
 						<StatusItem
 							tone={store.serverStatus.reachable ? "ok" : "err"}
 							class="text-xs {store.serverStatus.reachable ? 'text-success' : 'text-destructive-text'}"
-							>{store.serverStatus.reachable ? t("pm.reachable") : t("chip.unreachable")}</StatusItem
+							>{store.serverStatus.reachable ? t("pm.reachable") : store.serverViewNow.text}</StatusItem
 						>
 					{/if}
 				{/if}

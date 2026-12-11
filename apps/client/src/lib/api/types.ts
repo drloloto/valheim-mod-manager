@@ -167,6 +167,8 @@ export interface ReleaseRef {
 }
 
 export interface ServerCheck {
+	/** The app and the companion do not fit: the side that needs the update. `reachable` is false then. */
+	outdated?: "client" | "companion" | null;
 	reachable: boolean;
 	error?: string;
 	name: string;

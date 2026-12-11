@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { Button, Checkbox, Dialog, Input, Label, Segmented, Select } from "#lib/components/kit/index.js";
+	import { Badge, Button, Checkbox, Dialog, Input, Label, Segmented, Select } from "#lib/components/kit/index.js";
 	import { store } from "#lib/api/store.svelte.js";
 	import type { ApplyWhen, ServerDiscovery } from "#lib/api/types.js";
-	import { releaseLabel } from "#lib/api/server-view.js";
+	import { releaseLabel, serverProblem } from "#lib/api/server-view.js";
 	import { formatDateTime } from "#lib/format.js";
 	import { t } from "#lib/i18n/index.svelte.js";
 
@@ -93,13 +93,13 @@
 	<Dialog.Content class="sm:max-w-md">
 		{#if mode === "link"}
 			<Dialog.Header>
-				<Dialog.Title>{t("server.linkTitle")}</Dialog.Title>
+				<Dialog.Title class="flex items-center gap-2">{t("server.linkTitle")} <Badge variant="outline">{t("common.experimental")}</Badge></Dialog.Title>
 				<Dialog.Description>{t("server.linkDesc")}</Dialog.Description>
 			</Dialog.Header>
 			<div class="grid gap-4">
 				<div class="grid gap-2">
 					<Label for="server-url">{t("server.url")}</Label>
-					<Input id="server-url" value={url} oninput={(e) => (urlEdit = e.currentTarget.value)} placeholder="http://10.10.10.123:9002 / vmm1.…" />
+					<Input id="server-url" value={url} oninput={(e) => (urlEdit = e.currentTarget.value)} placeholder="http://192.168.1.10:9002 / vmm1.…" />
 				</div>
 				<div class="grid gap-2">
 					<Label for="server-token">{t("server.token")}</Label>
@@ -136,7 +136,7 @@
 							</ul>
 						{/if}
 					{:else if check}
-						<p class="text-destructive-text">{t("server.unreachable", { error: check.error ?? "" })}</p>
+						<p class="text-destructive-text">{serverProblem(check, t)}</p>
 					{/if}
 					{#if check?.gistRelease}
 						{@const r = check.gistRelease}
@@ -260,7 +260,7 @@
 							</ul>
 						{/if}
 					{:else if check}
-						<p class="text-destructive-text">{t("server.unreachable", { error: check.error ?? "" })}</p>
+						<p class="text-destructive-text">{serverProblem(check, t)}</p>
 					{/if}
 					{#if publishOff}
 						<p class="text-destructive-text">{t("server.publishDisabled")}</p>
@@ -343,7 +343,7 @@
 					<Input
 						value={url}
 						oninput={(e) => (urlEdit = e.currentTarget.value)}
-						placeholder="10.10.10.123:9002 / vmm1.…"
+						placeholder="192.168.1.10:9002 / vmm1.…"
 						onkeydown={(e) => e.key === "Enter" && discover()}
 					/>
 					<Button variant="outline" disabled={busy || !url.trim()} onclick={discover}>{busy ? t("server.checking") : t("server.check")}</Button>

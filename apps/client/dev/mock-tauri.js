@@ -176,7 +176,7 @@
 	const state = {
 		profiles: ["Hardcore", "Vanilla+", "Bauen"],
 		active: "Hardcore",
-		server: { url: "http://10.10.10.123:9002", name: "PetersWelte", hasToken: true, gist: false, hasGistToken: false },
+		server: { url: "http://192.168.1.10:9002", name: "Midgard", hasToken: true, gist: false, hasGistToken: false },
 		mods: inProfile
 			.map((id, i) => ({
 				namespace: byId.get(id).ns,
@@ -313,7 +313,7 @@
 			server: link
 				? {
 						url: link.url,
-						name: link.name || "PetersWelte",
+						name: link.name || "Midgard",
 						hasToken: !!link.token || state.server?.hasToken,
 						gist: !!link.syncCode,
 						hasGistToken: !!link.gistToken,
@@ -322,8 +322,8 @@
 		}),
 		check_server: () => ({
 			reachable: true,
-			name: "PetersWelte",
-			world: "PetersWelte",
+			name: "Midgard",
+			world: "Midgard",
 			inSync: false,
 			serverMods: inProfile.length + 1,
 			serverConfigs: 12,
@@ -403,7 +403,7 @@
 				for (const p of adds) items.push(item(p.id, "add", { to: p.ver }));
 				// one recommended mod the target lacks: installed by default into a fresh profile, skipped otherwise
 				items.push(item(slim[51].id, "optional", { to: slim[51].ver, managed: false, decision: target ? "keep" : "take", choices: ["take", "keep"] }));
-				return { sourceName: "PetersWelte", targetExists: !!target, items };
+				return { sourceName: "Midgard", targetExists: !!target, items };
 			}
 			const have = new Set(target ? (state.profileMods[target] ?? []) : []);
 			const items = (state.profileMods[source] ?? []).map((id) => {
@@ -416,7 +416,7 @@
 			return { sourceName: source, targetExists: !!target, items };
 		},
 		transfer_run: ({ target, newName }) => {
-			const name = target ?? newName ?? "PetersWelte";
+			const name = target ?? newName ?? "Midgard";
 			return target ? { ...state, active: target } : { ...state, profiles: [...state.profiles, name], active: name };
 		},
 		set_profile_override: ({ profile, on }) => ({ ...state, overrides: on ? [...state.overrides, profile] : state.overrides.filter((p) => p !== profile) }),
@@ -425,11 +425,11 @@
 		discover_server: ({ url }) => {
 			const code = /vmm1\.[0-9a-f]{20,40}\.[A-Za-z0-9_-]{43}/.exec(url)?.[0];
 			return code
-				? { url: "", syncCode: code, name: "PetersWelte", world: "PetersWelte", mods: 7, features: { publish: true } }
+				? { url: "", syncCode: code, name: "Midgard", world: "Midgard", mods: 7, features: { publish: true } }
 				: {
 						url: /^https?:/.test(url) ? url.replace(/\/+$/, "") : `http://${url}`,
-						name: "PetersWelte",
-						world: "PetersWelte",
+						name: "Midgard",
+						world: "Midgard",
 						mods: 7,
 						features: { publish: true, modManager: true },
 					};
@@ -472,7 +472,7 @@
 			log: ["downloaded …"],
 			skippedLocal: [],
 		}),
-		import_profile_url: () => ({ ...state, imported: { name: "PetersWelte", mods: 7, configs: 3, skipped: [] } }),
+		import_profile_url: () => ({ ...state, imported: { name: "Midgard", mods: 7, configs: 3, skipped: [] } }),
 		list_config_files: () => ["BepInEx/config/com.example.planteverything.cfg", "BepInEx/config/BepInEx.cfg"],
 		get_config_file: ({ file }) => ({
 			file,

@@ -669,6 +669,8 @@ pub async fn import_profile_url(
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ServerCheck {
+    /// Set when the app and the companion do not fit (compat.rs): the side that needs the update.
+    outdated: Option<crate::compat::Outdated>,
     reachable: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     error: Option<String>,
@@ -697,6 +699,10 @@ pub struct ServerCheck {
 
 fn unreachable_check(link: &ServerLink, e: AppError) -> ServerCheck {
     ServerCheck {
+        outdated: match &e {
+            AppError::Incompatible(side) => Some(*side),
+            _ => None,
+        },
         reachable: false,
         error: Some(e.to_string()),
         name: link.name.clone(),
@@ -760,6 +766,7 @@ async fn check_gist(ctx: &AppCtx, profile: &str, link: &ServerLink, m: &gistsync
     // client at join, and a profile created from the server took the rest once (see adopt_server).
     let in_sync = server::in_sync(&diff, server::is_admin(link));
     ServerCheck {
+        outdated: None,
         reachable: true,
         error: None,
         name: s.server.name,
@@ -866,6 +873,7 @@ async fn check_link(ctx: &AppCtx, profile: &str) -> Result<ServerCheck> {
             let diff = server::diff(&p, &plan.resolved, &m.mods);
             let status = server::fetch_status(&quick, &link).await.unwrap_or_default();
             Ok(ServerCheck {
+                outdated: None,
                 reachable: true,
                 error: None,
                 name: m.server.name,
@@ -1268,6 +1276,7 @@ pub async fn publish_gist(ctx: State<'_, AppCtx>, profile: String, with_configs:
         }
     }
     let rel = gistsync::ReleaseFile {
+        protocol: crate::compat::PROTOCOL,
         v: 1,
         id: gistsync::new_release_id(),
         created_at: crate::util::now_ms(),

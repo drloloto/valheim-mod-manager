@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { GistMailbox } from "./gist";
 import { RELEASE_FILE, SERVER_FILE, syncOnce, type ServerFile, type SyncDeps, type SyncState } from "./gistsync";
 import type { Manifest } from "./manifest";
@@ -112,6 +114,23 @@ describe("gist sync", () => {
 		expect(await syncOnce(h.deps)).toEqual({ handled: null, wrote: false });
 		h.setCurrent({ ...manifest(300), mods: [...manifest(300).mods, { id: "b-B", version: "1.0.0", explicit: true, requiredBy: [] }] });
 		expect(await syncOnce(h.deps)).toEqual({ handled: null, wrote: true });
+	});
+
+	it("exchanges the documents of the contract and rejects a client that is too old", async () => {
+		const fixture = (f: string) => JSON.parse(readFileSync(join(import.meta.dir, "../../../packages/companion-api/fixtures", f), "utf8"));
+		const h = harness();
+		await h.publish(fixture("release.json"));
+		await syncOnce(h.deps);
+		expect(h.state().release).toMatchObject({ id: "rel-example", state: "scheduled" });
+		expect(Object.keys(await h.serverFile()).sort()).toEqual(Object.keys(fixture("server.json")).sort());
+
+		const strict = harness();
+		strict.deps.minClientProtocol = 2;
+		await strict.publish({ ...fixture("release.json"), id: "rel-old" });
+		await syncOnce(strict.deps);
+		expect(strict.state().release).toMatchObject({ id: "rel-old", state: "rejected" });
+		expect(strict.state().release?.error).toContain("newer Mod Manager");
+		expect(strict.calls.filter((c) => c.startsWith("stage"))).toEqual([]);
 	});
 
 	it("mailbox: a used-up write bucket is reported once and not retried before the reset", async () => {

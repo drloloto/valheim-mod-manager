@@ -1,6 +1,6 @@
 // Central reactive app state (Svelte 5 runes), fed by the Rust core.
 import { goto } from "$app/navigation";
-import { serverView, type ServerAction } from "./server-view";
+import { serverProblem, serverView, type ServerAction } from "./server-view";
 import { resolve } from "$app/paths";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
@@ -497,10 +497,7 @@ class ModManagerStore {
 		if (c?.reachable && c.name && c.name !== this.state.server?.name) {
 			await this.applyState(() => api.setServerLink(active, { ...link, name: c.name, token: null, gistToken: null }), t("toast.serverLinkFailed"));
 		}
-		this.toast(
-			c?.reachable ? t("toast.serverLinked", { name: c.name || url }) : t("server.unreachable", { error: c?.error ?? "" }),
-			c?.reachable ? "ok" : "err",
-		);
+		this.toast(c?.reachable ? t("toast.serverLinked", { name: c.name || url }) : serverProblem(c, t), c?.reachable ? "ok" : "err");
 		// A freshly linked profile walks through the assistant: what the server adds, changes, locks, and what
 		// stays the player's own. A re-saved link on an adopted, in-sync profile has nothing to review.
 		const adopted = this.state.mods.some((m) => m.managed);
