@@ -4,6 +4,13 @@ A fast, standalone mod manager for Valheim on Windows. It replaces r2modman for 
 Thunderstore, build profiles, let dependencies resolve themselves, launch through Steam with mods or vanilla.
 No server, no Docker. Start the app and play.
 
+> **Work in progress.** The Mod Manager is still being built. Issues, ideas and pull requests are welcome;
+> see [Contributing](#contributing).
+
+![Browse page](docs/user-guide/screenshots/02-browse.png)
+
+**User guide:** [docs/user-guide/README.md](docs/user-guide/README.md).
+
 > **Built with AI.** This project is developed with AI coding agents (Claude Code) driving the implementation
 > and a human owner setting direction, reviewing and testing against the real game. See
 > [docs/ai-development.md](docs/ai-development.md) for how that works and what it means for contributors.
@@ -27,25 +34,30 @@ No server, no Docker. Start the app and play.
 - **Live log** with level filter and search.
 - **Tables** with configurable columns (show/hide, drag to reorder, resize, density) and explorer-style
   multi-select (click, Ctrl/Shift+click, Ctrl+A, arrow keys, Delete, right-click menu).
-- **English and German** interface; the language follows the system by default.
+- **English and German** interface; English by default, German in Settings.
 - **Migration** from r2modman and the Thunderstore Mod Manager: existing profiles are found automatically and
   imported with their configs.
 - **Health hints:** duplicate DLLs across mods, deprecated mods, mods last updated before the current game
   update.
-- **Auto-update** with signed releases (one check at startup, install on confirmation) and a **portable**
-  zip that keeps all data next to the executable.
+- **Auto-update** with signed releases (one check at startup, install on confirmation) and a **Portable**
+  option in the setup that keeps all data in one folder.
 
 ## Install
 
-Download the latest installer (`.msi` or `.exe`) from the
-[Releases](https://github.com/drloloto/valheim-mod-manager/releases) page. The binaries are not code-signed
-yet, so Windows SmartScreen will warn on first start; choose "More info → Run anyway". Installed versions
-check for updates once at startup (can be turned off) and install them only when you confirm; update
-packages are signed and verified before installation.
+Download the setup (`*-setup.exe`) from the [Releases](https://github.com/drloloto/valheim-mod-manager/releases)
+page. It asks how to install:
 
-**Portable:** download `valheim-mod-manager-<version>-portable-win64.zip`, unpack it anywhere and run the
-executable. The `portable` file next to it keeps profiles, cache and settings in a `data` folder in the
-same place. Portable builds do not self-update; replace the executable with the next zip.
+- **Install** (recommended): Start menu entry, automatic updates, uninstaller. Profiles and settings stay in
+  your Windows user profile.
+- **Portable:** the app, profiles and settings in one folder you choose, with a `data` folder next to the
+  executable. No shortcuts, no uninstaller. A portable copy does not update itself: run the new setup with
+  "Portable" in the same folder; `data` is kept.
+
+Silent: `*-setup.exe /S` installs; `/S /PORTABLE /D=<folder>` installs portable (`/D` last, unquoted).
+
+The setup is not code-signed yet, so Windows SmartScreen will warn on first start; choose "More info → Run
+anyway". Installed versions check for updates once at startup (can be turned off) and install them only when
+you confirm; update packages are signed and verified before installation.
 
 **Coming from r2modman or the Thunderstore Mod Manager?** Open the profile menu → "Import from r2modman /
 TMM…". Your profiles are listed and imported with their configs; the originals stay untouched.
@@ -86,7 +98,7 @@ Rust (stable, via rustup), the Tauri prerequisites for Windows (MSVC Build Tools
 ```bash
 bun install                                   # the whole workspace
 bun run --cwd apps/client tauri dev           # desktop app with hot reload
-bun run --cwd apps/client tauri:build:local   # installer (.msi / .exe) in apps/client/src-tauri/target/release/bundle, unsigned
+bun run --cwd apps/client tauri:build:local   # setup (.exe) in apps/client/src-tauri/target/release/bundle, unsigned
 bunx vp run ci                                # every check, test and build, Rust included (cached)
 ```
 
@@ -111,13 +123,34 @@ English is the reference catalog (`src/lib/i18n/en.ts`); German lives in `de.ts`
 language has the same keys and placeholders. To add a language, copy `en.ts`, register it in `t.ts` and add
 it to the language setting. Messages from the Rust core are English only.
 
+## Server companion (experimental)
+
+The companion is an unfinished idea: a small service next to a Valheim server container that publishes the
+server's mod list, so players can join with one click, and lets an admin edit configs and manage the game
+container from a web page. Its direction is in [apps/companion/ROADMAP.md](apps/companion/ROADMAP.md).
+
+Status: `apps/companion` is on `main` as experimental code with its own version and future tags
+`companion-v*`. There is no companion release yet. The 0.5 rework is on the branch
+[`feat/companion-0.5`](https://github.com/drloloto/valheim-mod-manager/tree/feat/companion-0.5); it is work in
+progress and does not compile at the moment.
+
+The Mod Manager does not need the companion. Setup and details: [apps/companion/README.md](apps/companion/README.md).
+
+## Known issues
+
+- **Missing mod versions:** if a mod's version is missing from the index (for example with Hexium switched
+  off in Settings), the newest known version is installed without a notice. A fix is started on the branch
+  `feat/companion-0.5`.
+- **SmartScreen warning:** the setup is not code-signed (see [Install](#install)).
+- **Server & sync:** experimental, see the companion section above.
+
 ## Contributing
 
 Questions, ideas and show-and-tell go to
 [Discussions](https://github.com/drloloto/valheim-mod-manager/discussions); bugs and concrete feature requests
 are issues. Pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first; it covers
-setup, conventions and how AI-assisted contributions are handled. Security issues go through
-[SECURITY.md](SECURITY.md).
+setup, conventions, where help is welcome and how AI-assisted contributions are handled. Security issues go
+through [SECURITY.md](SECURITY.md).
 
 ## Acknowledgements
 

@@ -1,5 +1,10 @@
 # Valheim server companion
 
+> **Experimental and unfinished.** The Valheim Mod Manager does not need the companion and works fully without
+> it. Nothing is released yet. The 0.5 rework lives on the branch
+> [`feat/companion-0.5`](https://github.com/drloloto/valheim-mod-manager/tree/feat/companion-0.5) (work in progress,
+> does not compile at the moment). Help is welcome: see [CONTRIBUTING.md](../../CONTRIBUTING.md#where-help-is-welcome).
+
 A small service next to the `valheim` container (image `ghcr.io/community-valheim-tools/valheim-server`).
 It publishes the server's mod lock so the Valheim Mod Manager can match it with one click, is where the mod
 configs are edited (the server's `BepInEx/config` is the single source of truth; clients take it over), and

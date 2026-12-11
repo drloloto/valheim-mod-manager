@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-11
+
 ### Added
 
 - Readme, changelog and wiki pages have a heading outline (a tree that folds per branch and jumps to the
@@ -15,6 +17,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- One download: the setup (`*-setup.exe`) asks "Install" or "Portable". The MSI installer and the portable zip
+  are gone. Silent setup: `/S`, `/PORTABLE` and `/D=<folder>`. A portable copy does not update itself: run the
+  new setup with "Portable" in the same folder; its `data` folder is kept.
+- The interface is English by default instead of following the system language. German is in Settings.
+  Users who never chose a language see English after the update.
+- Client and companion check their protocol before they link, publish or apply. On a mismatch these are
+  blocked with a message that names the side that needs an update; the profile is unchanged and playing still
+  works. Clients before 0.6.0 do not run the check. The "Server & sync" part is labelled Experimental.
+- Dependencies refreshed: npm minor versions and all Cargo crates.
 - NSFW is no longer a Browse filter: the setting hides those packages from the index altogether, so the
   default filter token names only "deprecated".
 - Thunderstore's "pinned" marker and its filter value are gone from Browse.

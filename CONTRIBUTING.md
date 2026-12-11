@@ -34,6 +34,7 @@ apps/companion/               the server companion (Bun + Hono) and its landing 
 apps/invite/                  the static invite page
 packages/ui/                  @vmm/ui: tokens, styles, shadcn primitives (generated), shared kit components;
                               its own tsconfig (the #lib alias, strict) and a svelte-check task in the gate
+packages/companion-api/       the protocol contract between the Mod Manager and the companion (contract.json, fixtures/)
 test/                         the docker test stack and the end-to-end player path
 docs/                         architecture, AI workflow, design reference, specs and plans
 ```
@@ -49,10 +50,10 @@ vp run ci            # format, lint, type checks, svelte-check, tests, builds, t
 From a shell without the global Vite+ CLI, use `bunx vp run ci`. `vp check --fix` and `cargo fmt` fix
 formatting; the pre-commit hook runs `vp check --fix` on staged files.
 
-To build an installer locally use `bun run --cwd apps/client tauri:build:local`; `tauri:build:portable` skips the
-installers and produces the portable zip in `apps/client/dist/` (executable, `portable` marker, README). Plain
-`bun run --cwd apps/client tauri build` also signs the updater artifacts and fails without the private key
-(`TAURI_SIGNING_PRIVATE_KEY` with the key content); only maintainers need that.
+To build the setup locally use `bun run --cwd apps/client tauri:build:local` (unsigned, output in
+`apps/client/src-tauri/target/release/bundle`). Plain `bun run --cwd apps/client tauri build` also signs the
+updater artifacts and fails without the private key (`TAURI_SIGNING_PRIVATE_KEY` with the key content); only
+maintainers need that.
 
 ## Conventions
 
@@ -77,11 +78,29 @@ installers and produces the portable zip in `apps/client/dist/` (executable, `po
 4. Open a pull request using the template. Describe what changed and how you verified it, including whether
    you tested in the real game.
 
+## Where help is welcome
+
+- **Companion 0.5.** The rework lives on the branch `feat/companion-0.5` (work in progress, does not compile at
+  the moment). Read [apps/companion/ROADMAP.md](apps/companion/ROADMAP.md) first.
+- **Missing mod versions.** A version missing from the index (for example with Hexium switched off) is replaced
+  by the newest known version without a notice. The start of a fix is on `feat/companion-0.5`.
+- **Launch boost.** No design on `main` yet; open an issue to discuss it first.
+- **Code signing.** The binaries are not code-signed, so SmartScreen warns on first start.
+- **Deferred dependency upgrades:** zip 9, aes-gcm 0.11, the Node major in the companion image, TypeScript 7
+  (once SvelteKit's peer range allows it), vite-plus 1.10 (raise it together with the `vite` alias), and
+  regenerating the shadcn components, because the 1.8 CLI replaces the vega style.
+
 ## Releases
 
-Maintainers tag `vX.Y.Z` on `main`. The release workflow builds the Windows installers, the signed updater
-manifest (`latest.json`) and the portable zip and attaches them to a draft GitHub release; the draft is
-reviewed and published by hand. Versions live in `apps/client/package.json`, `apps/client/src-tauri/Cargo.toml` and
+The Mod Manager and the companion are released separately: `vX.Y.Z` for the Mod Manager, `companion-vX.Y.Z`
+for the companion (no companion release yet). What keeps them compatible is the protocol number in
+`packages/companion-api/contract.json`, not the app versions. Read [packages/companion-api/README.md](packages/companion-api/README.md)
+before you change a document that crosses the line.
+
+Maintainers tag `vX.Y.Z` on `main` after the CI run for that commit is green. The release workflow checks for
+that green run, builds the setup (`*-setup.exe`) and the signed updater manifest (`latest.json`), and publishes
+the GitHub release (not a pre-release) with the `apps/client/CHANGELOG.md` section of that version as its notes.
+There is no second gate. Versions live in `apps/client/package.json`, `apps/client/src-tauri/Cargo.toml` and
 `apps/client/src-tauri/tauri.conf.json` and must match (the workflow refuses otherwise).
 
 The workflow needs two repository secrets: `TAURI_SIGNING_PRIVATE_KEY` (the updater private key, generated

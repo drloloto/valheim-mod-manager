@@ -7,14 +7,15 @@ Entry point for coding agents (Claude Code, Codex, Cursor, Copilot and others) i
 
 One game server's tooling, in one repository:
 
-| folder            | what                                                                                                                         |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `apps/client/`    | the Valheim Mod Manager: Tauri 2 (Rust core) + SvelteKit SPA, Windows. Rules: [apps/client/AGENTS.md](apps/client/AGENTS.md) |
-| `apps/companion/` | the companion next to the docker game server (Bun + Hono), shrinking to an install agent; `ui/` is its landing page          |
-| `apps/invite/`    | the static invite page (`join.html`) a companion's invite link points to                                                     |
-| `packages/ui/`    | `@vmm/ui`: tokens, the shadcn-svelte vega style, the shadcn primitives (`components/ui`, generated) and shared kit parts     |
-| `test/`           | the local docker test stack (game server + companion image) and the end-to-end player path. Not production                   |
-| `docs/`           | `specs/`, `plans/`, `research/`, `design/`; the companion's ADRs are still in `apps/companion/docs/adr`                      |
+| folder                    | what                                                                                                                         |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `apps/client/`            | the Valheim Mod Manager: Tauri 2 (Rust core) + SvelteKit SPA, Windows. Rules: [apps/client/AGENTS.md](apps/client/AGENTS.md) |
+| `apps/companion/`         | the companion next to the docker game server (Bun + Hono), shrinking to an install agent; `ui/` is its landing page          |
+| `apps/invite/`            | the static invite page (`join.html`) a companion's invite link points to                                                     |
+| `packages/ui/`            | `@vmm/ui`: tokens, the shadcn-svelte vega style, the shadcn primitives (`components/ui`, generated) and shared kit parts     |
+| `packages/companion-api/` | the protocol contract between the Mod Manager and the companion: `contract.json`, `fixtures/` (see its README)               |
+| `test/`                   | the local docker test stack (game server + companion image) and the end-to-end player path. Not production                   |
+| `docs/`                   | `specs/`, `plans/`, `research/`, `design/`; the companion's ADRs are still in `apps/companion/docs/adr`                      |
 
 The direction and the open phases: [docs/specs/2026-10-15-monorepo-viteplus-companion-agent-design.md](docs/specs/2026-10-15-monorepo-viteplus-companion-agent-design.md).
 
