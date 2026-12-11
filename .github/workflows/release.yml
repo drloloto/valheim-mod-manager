@@ -1,9 +1,12 @@
 name: Release
 
-# Tag a commit on main as vX.Y.Z (matching apps/client/package.json, Cargo.toml and tauri.conf.json) to build the
-# Windows installers, the updater manifest (latest.json) and a portable zip. The release is assembled as a
-# draft and published in the last step, once every asset is attached, with the CHANGELOG.md section of
-# that version as its body.
+# Tag a commit on main as vX.Y.Z (matching apps/client/package.json, Cargo.toml and tauri.conf.json) after its CI
+# run is green. This builds the setup (install or portable, src-tauri/installer/hooks.nsh) and the updater manifest
+# (latest.json). The release is assembled as a draft and published in the last step, once every asset is attached,
+# with the CHANGELOG.md section of that version as its body.
+#
+# The gate does not run again here: it ran uncached for this very commit on main, and the first step refuses a
+# commit without that green run. The companion has its own version and its own tags (companion-v*).
 #
 # Secrets: TAURI_SIGNING_PRIVATE_KEY (content of the updater private key) and
 # TAURI_SIGNING_PRIVATE_KEY_PASSWORD (empty string if the key has none).
@@ -13,12 +16,20 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   windows:
-    name: Windows installers, updater manifest, portable zip
+    name: Windows setup, updater manifest
     runs-on: windows-latest
     steps:
+      - name: Check that CI passed for this commit on main
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          green=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push --commit "$GITHUB_SHA" --status success --json databaseId --jq length)
+          [ "$green" -ge 1 ] || { echo "::error::No green CI run on main for $GITHUB_SHA. Wait for it, then re-run this job."; exit 1; }
       - uses: actions/checkout@v7
       - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
@@ -26,11 +37,6 @@ jobs:
           cache: true
       - uses: oven-sh/setup-bun@v2
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: apps/client/src-tauri
       - name: Check that the tag matches the app version
         shell: bash
         working-directory: apps/client
@@ -41,8 +47,6 @@ jobs:
           cargo=$(grep -m1 '^version' src-tauri/Cargo.toml | sed -E 's/.*"(.*)".*/\1/')
           echo "tag=$tag package.json=$pkg tauri.conf.json=$conf Cargo.toml=$cargo"
           [ "$tag" = "$pkg" ] && [ "$tag" = "$conf" ] && [ "$tag" = "$cargo" ]
-      # A release is built from a fully checked tree, never from a cache.
-      - run: vp run --no-cache ci
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -57,12 +61,9 @@ jobs:
           releaseDraft: true
           prerelease: false
           uploadUpdaterJson: true
-      - name: Build the portable zip and the release notes
-        working-directory: apps/client
-        run: |
-          node scripts/portable.mjs
-          node scripts/release-notes.mjs
-      - name: Attach the portable zip and publish the release
+      - name: Write the release notes
+        run: node apps/client/scripts/release-notes.mjs
+      - name: Publish the release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}
@@ -70,4 +71,3 @@ jobs:
           body_path: apps/client/dist/release-notes.md
           draft: false
           prerelease: false
-          files: apps/client/dist/valheim-mod-manager-*-portable-win64.zip

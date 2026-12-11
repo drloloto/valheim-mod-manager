@@ -596,7 +596,7 @@ export const de: Record<MessageKey, string> = {
 	"update.install": "Installieren und neu starten",
 	"update.installing": "Lädt herunter und installiert…",
 	"update.failed": "Update-Prüfung fehlgeschlagen: {e}",
-	"update.portable": "Portable Version: neue Zip von der Releases-Seite laden und die Exe ersetzen.",
+	"update.portable": "Portable Version: neues Setup von der Releases-Seite laden, „Portable“ und diesen Ordner wählen.",
 	"update.statusBar": "Update {v} verfügbar",
 	"update.confirmTitle": "Version {v} installieren?",
 	"update.confirmDesc": "Das Update wird jetzt heruntergeladen, danach startet die App neu.",

@@ -46,7 +46,7 @@ tempfile = "3"
 
 [profile.release]
 panic = "abort"
-codegen-units = 1
-lto = true
+# thin LTO on the default codegen units: much faster to build than fat LTO on one, for a slightly larger exe
+lto = "thin"
 opt-level = "s"
 strip = true

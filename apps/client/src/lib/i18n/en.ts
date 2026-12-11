@@ -592,7 +592,7 @@ export const en = {
 	"update.install": "Install and restart",
 	"update.installing": "Downloading and installing…",
 	"update.failed": "Update check failed: {e}",
-	"update.portable": "Portable build: download the new zip from the releases page and replace the executable.",
+	"update.portable": 'Portable: download the new setup from the releases page, choose "Portable" and this folder.',
 	"update.statusBar": "Update {v} available",
 	"update.confirmTitle": "Install version {v}?",
 	"update.confirmDesc": "The update is downloaded now and the app restarts afterwards.",

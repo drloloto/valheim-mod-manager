@@ -10,8 +10,7 @@
 		"tauri": "tauri",
 		"dev:app": "tauri dev --config src-tauri/tauri.dev.conf.json",
 		"build:dev-app": "tauri build --debug --no-bundle --config src-tauri/tauri.dev.conf.json",
-		"tauri:build:local": "tauri build --config src-tauri/tauri.local.conf.json",
-		"tauri:build:portable": "tauri build --config src-tauri/tauri.local.conf.json --no-bundle && node scripts/portable.mjs"
+		"tauri:build:local": "tauri build --config src-tauri/tauri.local.conf.json"
 	},
 	"devDependencies": {
 		"@internationalized/date": "catalog:",

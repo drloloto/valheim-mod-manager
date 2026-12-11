@@ -7,7 +7,7 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   gate:
@@ -29,13 +29,16 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: apps/client/src-tauri
+          # pull requests read main's cache; their own copies (800 MB each) would only push it out
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       # Vite Task results: an unchanged package replays instead of running again
       - uses: actions/cache@v6
         with:
           path: node_modules/.vite/task-cache
           key: vite-task-${{ runner.os }}-${{ github.sha }}
           restore-keys: vite-task-${{ runner.os }}-
-      - run: vp run ci
+      # main runs everything: a release is built from a commit that was fully checked, never replayed from a cache
+      - run: vp run ${{ github.ref == 'refs/heads/main' && '--no-cache' || '' }} ci
 
   companion:
     # The companion runs in a Linux image: its tar scenarios only run on Linux, and the image must build.
