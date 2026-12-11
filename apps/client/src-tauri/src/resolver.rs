@@ -1,4 +1,5 @@
 use crate::models::{Installed, PkgSource, Plan, ProfileMod, Resolved, Source, Store, ToInstall};
+use crate::release;
 use crate::util::{cmp_version, parse_full_name};
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
@@ -21,27 +22,28 @@ struct Resolver<'a> {
 }
 
 impl Resolver<'_> {
-    /// Explicit profile entry: pinned to its version (unknown versions fall back to the newest).
-    /// Returns the version that was pinned, or None when the package is not in the index.
-    fn pin(&mut self, ns: &str, name: &str, version: &str) -> Option<String> {
-        let id = canonical_id(ns, name);
+    /// Explicit profile entry: exactly its version from its recorded store (release.rs). A version or store the
+    /// index cannot serve is an error and the entry stays unresolved; it never turns into another release.
+    /// Returns the pinned version, or None.
+    fn pin(&mut self, m: &ProfileMod) -> Option<String> {
+        let id = canonical_id(&m.namespace, &m.name);
         let Some(pkg) = self.src.pkg(&id) else {
             self.errors.push(format!("Package not found: {id}"));
             return None;
         };
-        let latest = pkg.versions.first()?;
-        let chosen = pkg.versions.iter().find(|v| v.v == version).unwrap_or(latest);
-        let want = chosen.v.clone();
-        match self.resolved.get_mut(&id) {
-            Some(cur) => {
-                cur.version = want.clone();
-                cur.store = chosen.src;
+        let rel = match release::select(&pkg, &m.version, m.store) {
+            Ok(r) => r,
+            Err(e) => {
+                self.errors.push(e);
+                return None;
             }
-            None => {
-                self.resolved.insert(id.clone(), Resolved { version: want.clone(), required_by: vec![], store: chosen.src });
-            }
-        }
-        Some(want)
+        };
+        let cur = self.resolved.entry(id).or_insert_with(|| Resolved::new(&rel.version, vec![], rel.store));
+        cur.version = rel.version.clone();
+        cur.store = rel.store;
+        cur.url = rel.url;
+        cur.sha256 = m.sha256.clone();
+        Some(rel.version)
     }
 
     /// Dependency: a manifest declares a minimum version, so the newest version in the index is taken.
@@ -52,15 +54,25 @@ impl Resolver<'_> {
             self.errors.push(format!("Package not found: {id} (required by {parent})"));
             return;
         };
-        let Some(latest) = pkg.versions.first() else { return };
         if let Some(cur) = self.resolved.get_mut(&id) {
             if !cur.required_by.iter().any(|x| x == parent) {
                 cur.required_by.push(parent.to_string());
             }
             return;
         }
-        self.resolved.insert(id.clone(), Resolved { version: latest.v.clone(), required_by: vec![parent.to_string()], store: latest.src });
-        self.walk(&id, &latest.v);
+        let Some(latest) = pkg.versions.first() else {
+            self.errors.push(format!("{id} lists no versions (required by {parent})"));
+            return;
+        };
+        let rel = match release::select(&pkg, &latest.v, None) {
+            Ok(r) => r,
+            Err(e) => {
+                self.errors.push(e);
+                return;
+            }
+        };
+        self.resolved.insert(id.clone(), Resolved { url: rel.url, ..Resolved::new(&rel.version, vec![parent.to_string()], rel.store) });
+        self.walk(&id, &rel.version);
     }
 
     fn walk(&mut self, id: &str, version: &str) {
@@ -82,13 +94,13 @@ pub fn plan(mods: &[ProfileMod], src: &dyn PkgSource, installed: &Installed) -> 
         let id = m.id();
         match m.source {
             Source::Thunderstore => {
-                if let Some(v) = r.pin(&m.namespace, &m.name, &m.version) {
+                if let Some(v) = r.pin(m) {
                     let deps = src.pkg(&id).and_then(|p| p.versions.iter().find(|x| x.v == v).map(|x| x.deps.clone())).unwrap_or_default();
                     walk.push((id, deps));
                 }
             }
             Source::Local => {
-                r.resolved.insert(id.clone(), Resolved { version: m.version.clone(), required_by: vec![], store: Store::default() });
+                r.resolved.insert(id.clone(), Resolved::new(&m.version, vec![], Store::default()));
                 walk.push((id, m.deps.clone()));
             }
         }
@@ -101,10 +113,11 @@ pub fn plan(mods: &[ProfileMod], src: &dyn PkgSource, installed: &Installed) -> 
         }
     }
     if !mods.is_empty() && !r.resolved.contains_key(BEPINEX_PACK_ID) {
-        match src.pkg(BEPINEX_PACK_ID).and_then(|p| p.versions.first().map(|v| (v.v.clone(), v.src))) {
-            Some((v, store)) => {
-                r.resolved.insert(BEPINEX_PACK_ID.to_string(), Resolved { version: v, required_by: vec![], store });
+        match src.pkg(BEPINEX_PACK_ID).map(|p| p.versions.first().ok_or_else(|| "BepInExPack_Valheim lists no versions.".to_string()).and_then(|v| release::select(&p, &v.v, None))) {
+            Some(Ok(rel)) => {
+                r.resolved.insert(BEPINEX_PACK_ID.to_string(), Resolved { url: rel.url, ..Resolved::new(&rel.version, vec![], rel.store) });
             }
+            Some(Err(e)) => r.errors.push(e),
             None => r.errors.push("BepInExPack_Valheim is not in the mod index.".to_string()),
         }
     }
@@ -221,10 +234,42 @@ mod tests {
     }
 
     #[test]
-    fn unknown_version_falls_back_to_latest() {
+    fn unknown_version_is_an_error_not_the_newest() {
         let idx = index(vec![test_pkg("a-A", &[("2.0.0", &[]), ("1.0.0", &[])])]);
         let p = plan(&[m("a-A", "9.9.9")], &idx, &Installed::new());
-        assert_eq!(p.resolved["a-A"].version, "2.0.0");
+        assert!(!p.resolved.contains_key("a-A"));
+        assert!(p.to_install.iter().all(|t| t.id != "a-A"));
+        assert!(p.errors.iter().any(|e| e.contains("a-A 9.9.9 is not in the mod index")), "{:?}", p.errors);
+    }
+
+    #[test]
+    fn azu_epi_resolves_from_the_recorded_store_or_fails() {
+        use crate::release::fixture::*;
+        let azu = |v: &str, store: Option<Store>| ProfileMod { store, ..m(AZU, v) };
+        // Both stores on: 2.6.6 is Hexium's, with Hexium's URL.
+        let both = index(vec![azu_merged()]);
+        let p = plan(&[azu("2.6.6", None)], &both, &Installed::new());
+        assert_eq!((p.resolved[AZU].store, p.resolved[AZU].url.as_str()), (Store::Hexium, AZU_HX_266));
+        // Hexium off (or its fetch failed): an error, never Thunderstore's 2.4.14.
+        let ts_only = index(vec![azu_thunderstore()]);
+        for store in [None, Some(Store::Hexium)] {
+            let p = plan(&[azu("2.6.6", store)], &ts_only, &Installed::new());
+            assert!(!p.resolved.contains_key(AZU), "{store:?}");
+            assert!(p.errors.iter().any(|e| e.contains("2.6.6")), "{:?}", p.errors);
+        }
+        // A stale record naming Thunderstore for a Hexium-only release.
+        assert!(!plan(&[azu("2.6.6", Some(Store::Thunderstore))], &both, &Installed::new()).errors.is_empty());
+        // On both stores: the recorded store decides.
+        assert_eq!(plan(&[azu("2.4.14", Some(Store::Hexium))], &both, &Installed::new()).resolved[AZU].url, AZU_HX_2414);
+        assert_eq!(plan(&[azu("2.4.14", None)], &both, &Installed::new()).resolved[AZU].store, Store::Thunderstore);
+    }
+
+    #[test]
+    fn expected_hash_travels_with_the_release() {
+        let idx = index(vec![test_pkg("a-A", &[("1.0.0", &[])])]);
+        let p = plan(&[ProfileMod { sha256: Some("ab".into()), ..m("a-A", "1.0.0") }], &idx, &Installed::new());
+        assert_eq!(p.resolved["a-A"].sha256.as_deref(), Some("ab"));
+        assert!(p.resolved["a-A"].url.ends_with("/a/A/1.0.0/"));
     }
 
     #[test]
@@ -241,6 +286,8 @@ mod tests {
             managed: false,
             optional: false,
             deps: vec!["b-B-1.0.0".into()],
+            store: None,
+            sha256: None,
         };
         let p = plan(&[local], &idx, &Installed::new());
         assert_eq!(p.resolved["local-Mine"].version, "0.1.0");
@@ -252,9 +299,9 @@ mod tests {
     fn diffs_against_installed() {
         let idx = index(vec![test_pkg("a-A", &[("2.0.0", &[]), ("1.0.0", &[])])]);
         let mut inst = Installed::new();
-        inst.insert("a-A".into(), InstalledEntry { version: "1.0.0".into(), files: vec![] });
-        inst.insert("old-Old".into(), InstalledEntry { version: "1.0.0".into(), files: vec![] });
-        inst.insert(BEPINEX_PACK_ID.into(), InstalledEntry { version: "5.4.2351".into(), files: vec![] });
+        inst.insert("a-A".into(), InstalledEntry::new("1.0.0", vec![]));
+        inst.insert("old-Old".into(), InstalledEntry::new("1.0.0", vec![]));
+        inst.insert(BEPINEX_PACK_ID.into(), InstalledEntry::new("5.4.2351", vec![]));
         let p = plan(&[m("a-A", "2.0.0")], &idx, &inst);
         assert_eq!(p.to_install, vec![ToInstall { id: "a-A".into(), from: Some("1.0.0".into()), to: "2.0.0".into() }]);
         assert_eq!(p.to_remove, vec!["old-Old"]);

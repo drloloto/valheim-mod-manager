@@ -584,7 +584,7 @@ mod tests {
     use super::*;
 
     fn res(v: &str, by: &[&str]) -> Resolved {
-        Resolved { version: v.into(), required_by: by.iter().map(|s| s.to_string()).collect(), store: Store::Thunderstore }
+        Resolved::new(v, by.iter().map(|s| s.to_string()).collect(), Store::Thunderstore)
     }
     fn mm(id: &str, v: &str) -> ManifestMod {
         ManifestMod {
@@ -724,6 +724,8 @@ mod tests {
             managed: false,
             optional: false,
             deps: vec![],
+            store: None,
+            sha256: None,
         });
         let mut resolved = BTreeMap::new();
         resolved.insert("a-A".to_string(), res("1.0.0", &[]));

@@ -279,6 +279,8 @@ pub fn apply(kind: Kind, target: &mut Profile, items: &[Item], choices: &[Choice
                     implicit: false,
                     managed: false,
                     optional: s.optional,
+                    store: None,
+                    sha256: None,
                 };
                 match target.mods.iter_mut().find(|m| m.id() == item.id) {
                     // A server-managed entry stays the server's, in the source's version (Override is on here).

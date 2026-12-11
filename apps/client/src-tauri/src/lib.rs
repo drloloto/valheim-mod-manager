@@ -13,6 +13,7 @@ mod models;
 mod paths;
 mod profiles;
 mod publish;
+mod release;
 mod resolver;
 mod server;
 mod settings;

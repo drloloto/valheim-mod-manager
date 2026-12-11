@@ -125,6 +125,8 @@ fn entry(meta: &LocalMeta) -> ProfileMod {
         implicit: false,
         managed: false,
         optional: false,
+        store: None,
+        sha256: None,
     }
 }
 
@@ -178,7 +180,7 @@ pub fn pkg(paths: &Paths, profile: &str, id: &str) -> Option<Pkg> {
         web: m.web.clone(),
         hx_url: String::new(),
         stores: vec![],
-        versions: vec![Version { v: m.version.clone(), deps: m.deps.clone(), size: m.size, date: m.imported_at, src: Store::Thunderstore, dl: String::new() }],
+        versions: vec![Version { v: m.version.clone(), deps: m.deps.clone(), size: m.size, date: m.imported_at, src: Store::Thunderstore, dl: String::new(), hx: String::new() }],
     })
 }
 

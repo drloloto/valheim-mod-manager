@@ -319,6 +319,7 @@ pub fn parse_raw_from(bytes: &[u8], store: Store) -> Result<Vec<Pkg>> {
                         date: parse_date(&v.date_created),
                         src: store,
                         dl: if store == Store::Hexium { v.download_url.clone().unwrap_or_default() } else { String::new() },
+                        hx: String::new(),
                     })
                     .collect(),
                 ns: p.owner,
@@ -375,9 +376,12 @@ pub fn merge_into(p: &mut Pkg, h: &Pkg) {
     };
     let mut added = false;
     for v in &h.versions {
-        if !p.versions.iter().any(|x| x.v == v.v) {
-            p.versions.push(v.clone());
-            added = true;
+        match p.versions.iter_mut().find(|x| x.v == v.v) {
+            Some(x) => x.hx = v.dl.clone(),
+            None => {
+                p.versions.push(v.clone());
+                added = true;
+            }
         }
     }
     if added {

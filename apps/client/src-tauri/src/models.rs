@@ -25,6 +25,10 @@ pub struct Version {
     /// The download URL as the store listed it; empty for Thunderstore, whose URL follows from the id.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub dl: String,
+    /// Hexium's download URL of a release both stores list (`src` is then Thunderstore), so a profile or a
+    /// lock that recorded Hexium is served from Hexium.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub hx: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -109,6 +113,14 @@ pub struct ProfileMod {
     /// own mod in every rule (never managed, never locked).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub optional: bool,
+    /// The store this version is downloaded from, recorded on the first resolve (or taken from the server's
+    /// lock) and bound to `version`: a new version clears it (`bind_release`). `source` only says "a store,
+    /// not a local mod".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub store: Option<Store>,
+    /// SHA-256 of the release zip as the server's lock lists it; a download that differs is rejected.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sha256: Option<String>,
 }
 
 impl ProfileMod {
@@ -128,6 +140,25 @@ impl ProfileMod {
             implicit: false,
             managed: false,
             optional: false,
+            store: None,
+            sha256: None,
+        }
+    }
+}
+
+/// A profile write from the UI keeps a mod's recorded store and hash only while its version stays the same;
+/// a mod at a new version is resolved afresh and records its store again.
+pub fn bind_release(old: &[ProfileMod], new: &mut [ProfileMod]) {
+    for m in new.iter_mut() {
+        match old.iter().find(|o| o.id() == m.id()) {
+            Some(o) if o.version == m.version => {
+                m.store = o.store;
+                m.sha256 = o.sha256.clone();
+            }
+            _ => {
+                m.store = None;
+                m.sha256 = None;
+            }
         }
     }
 }
@@ -169,6 +200,17 @@ pub struct Profile {
 pub struct InstalledEntry {
     pub version: String,
     pub files: Vec<String>,
+    /// Where the extracted zip came from and its SHA-256 (empty for local mods and entries from before 0.5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub store: Option<Store>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sha256: Option<String>,
+}
+
+impl InstalledEntry {
+    pub fn new(version: &str, files: Vec<String>) -> Self {
+        InstalledEntry { version: version.into(), files, store: None, sha256: None }
+    }
 }
 
 pub type Installed = BTreeMap<String, InstalledEntry>;
@@ -181,6 +223,18 @@ pub struct Resolved {
     /// Where this version is downloaded from (the index's `Version::src`).
     #[serde(default)]
     pub store: Store,
+    /// The download URL of exactly this release (empty for local mods); see release.rs.
+    #[serde(skip)]
+    pub url: String,
+    /// Expected SHA-256 of the zip, when the profile carries one from the server's lock.
+    #[serde(skip)]
+    pub sha256: Option<String>,
+}
+
+impl Resolved {
+    pub fn new(version: &str, required_by: Vec<String>, store: Store) -> Self {
+        Resolved { version: version.into(), required_by, store, url: String::new(), sha256: None }
+    }
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -230,6 +284,7 @@ pub fn test_pkg(id: &str, versions: &[(&str, &[&str])]) -> Pkg {
                 date: 0,
                 src: Store::Thunderstore,
                 dl: String::new(),
+                hx: String::new(),
             })
             .collect(),
     }

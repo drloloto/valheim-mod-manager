@@ -237,6 +237,8 @@ mod tests {
             managed: false,
             optional: false,
             deps: vec![],
+            store: None,
+            sha256: None,
         }
     }
 

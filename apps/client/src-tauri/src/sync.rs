@@ -1,13 +1,14 @@
 //! Brings a profile folder into the state described by profile.json.
 use crate::error::{AppError, Result};
 use crate::install;
-use crate::models::{InstalledEntry, Source, ToInstall};
+use crate::models::{InstalledEntry, Source, Store, ToInstall};
 use crate::paths::Paths;
 use crate::profiles;
 use crate::resolver;
-use crate::thunderstore::{download_url_of, Index};
+use crate::thunderstore::Index;
 use futures::StreamExt;
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -74,6 +75,46 @@ async fn download_once(client: &reqwest::Client, url: &str, dest: &Path) -> Resu
     Ok(())
 }
 
+pub fn file_sha256(path: &Path) -> Result<String> {
+    let mut h = Sha256::new();
+    std::io::copy(&mut std::fs::File::open(path)?, &mut h)?;
+    Ok(format!("{:x}", h.finalize()))
+}
+
+/// A downloaded zip against the hash the server's lock lists; a mismatch deletes it and is an error.
+fn verify(zip: &Path, want: Option<&str>) -> Result<()> {
+    let Some(want) = want else { return Ok(()) };
+    let got = file_sha256(zip)?;
+    if got.eq_ignore_ascii_case(want) {
+        return Ok(());
+    }
+    let _ = std::fs::remove_file(zip);
+    Err(AppError::Invalid(format!("the download does not match the server's hash (expected {}, got {})", short(want), short(&got))))
+}
+
+fn short(h: &str) -> &str {
+    &h[..h.len().min(12)]
+}
+
+/// Records each explicit store mod's resolved store in profile.json where the profile has none yet (profiles
+/// from before 0.5, mods just added or moved to a new version). Re-reads the profile so a write in between is
+/// not lost; only fills entries whose version is still the resolved one.
+fn record_stores(paths: &Paths, profile: &str, resolved: &std::collections::BTreeMap<String, crate::models::Resolved>) {
+    let Ok(mut p) = profiles::load(paths, profile) else { return };
+    let mut changed = false;
+    for m in p.mods.iter_mut().filter(|m| m.source == Source::Thunderstore && m.store.is_none()) {
+        if let Some(r) = resolved.get(&m.id()).filter(|r| r.version == m.version) {
+            m.store = Some(r.store);
+            changed = true;
+        }
+    }
+    if changed {
+        if let Err(e) = profiles::save(paths, &p) {
+            eprintln!("recording stores in {profile} failed: {e}");
+        }
+    }
+}
+
 pub async fn run_sync(job: SyncJob, progress: ProgressFn) -> Result<SyncResult> {
     let index = job.index.clone().ok_or_else(|| AppError::Invalid("The mod index is not loaded yet. Wait a moment and try again.".into()))?;
     let profile = profiles::load(&job.paths, &job.profile)?;
@@ -92,18 +133,28 @@ pub async fn run_sync(job: SyncJob, progress: ProgressFn) -> Result<SyncResult> 
     let disabled: HashSet<String> = profile.mods.iter().filter(|m| !m.enabled).map(|m| m.id()).collect();
     let mut result = SyncResult { profile: job.profile.clone(), errors: plan.errors.clone(), ..Default::default() };
 
-    // 1) Downloads in parallel (network bound)
-    let downloads: Vec<(String, String)> =
-        to_install.iter().filter(|t| !local.contains(&t.id) && !job.paths.zip_cache(&t.id, &t.to).exists()).map(|t| (t.id.clone(), t.to.clone())).collect();
+    record_stores(&job.paths, &job.profile, &plan.resolved);
+
+    // 1) Downloads in parallel (network bound): exactly the resolved release's URL, then its hash.
+    // A cached zip that does not match the hash the server's lock lists is dropped and fetched again.
+    let mut downloads: Vec<(String, PathBuf, String, Option<String>)> = vec![];
+    for t in to_install.iter().filter(|t| !local.contains(&t.id)) {
+        let Some(r) = plan.resolved.get(&t.id) else { continue };
+        let dest = job.paths.zip_cache(&t.id, &t.to);
+        if dest.exists() && r.sha256.as_deref().is_some_and(|want| file_sha256(&dest).ok().as_deref() != Some(want)) {
+            let _ = std::fs::remove_file(&dest);
+        }
+        if !dest.exists() {
+            downloads.push((t.id.clone(), dest, r.url.clone(), r.sha256.clone()));
+        }
+    }
     let total = downloads.len();
-    let mut stream = futures::stream::iter(downloads.into_iter().map(|(id, version)| {
+    let mut stream = futures::stream::iter(downloads.into_iter().map(|(id, dest, url, want)| {
         let client = job.client.clone();
-        let pkg = index.get(&id);
-        let dest = job.paths.zip_cache(&id, &version);
         async move {
-            let r = match pkg {
-                Some(p) => download(&client, &download_url_of(&p, &version), &dest).await,
-                None => Err(AppError::NotFound(format!("{id} not in index"))),
+            let r = match download(&client, &url, &dest).await {
+                Ok(()) => verify(&dest, want.as_deref()),
+                Err(e) => Err(e),
             };
             (id, r)
         }
@@ -122,6 +173,7 @@ pub async fn run_sync(job: SyncJob, progress: ProgressFn) -> Result<SyncResult> 
     // 2) + 3) Remove and extract sequentially (disk bound)
     let paths = job.paths.clone();
     let name = job.profile.clone();
+    let stores: std::collections::HashMap<String, Store> = plan.resolved.iter().map(|(id, r)| (id.clone(), r.store)).collect();
     tokio::task::spawn_blocking(move || -> Result<SyncResult> {
         let dir = paths.profile_dir(&name);
         let mut installed = installed;
@@ -165,7 +217,8 @@ pub async fn run_sync(job: SyncJob, progress: ProgressFn) -> Result<SyncResult> 
                             result.errors.push(format!("Disabling failed ({}): {e}", t.id));
                         }
                     }
-                    installed.insert(t.id.clone(), InstalledEntry { version: t.to.clone(), files });
+                    let (store, sha256) = if is_local { (None, None) } else { (stores.get(&t.id).copied(), file_sha256(&zip).ok()) };
+                    installed.insert(t.id.clone(), InstalledEntry { store, sha256, ..InstalledEntry::new(&t.to, files) });
                     result.installed.push(format!("{}@{}", t.id, t.to));
                 }
                 Err(e) => {
@@ -369,6 +422,8 @@ mod tests {
                 managed: false,
                 optional: false,
                 deps: vec![],
+                store: None,
+                sha256: None,
             }],
         );
         let r = run_sync(job(&paths, Some(idx), false), noop()).await.unwrap();
